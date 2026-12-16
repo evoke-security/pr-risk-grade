@@ -7,6 +7,7 @@ from unittest import mock
 import support
 from support import FakeProvider, model_grades, pr_from_diff
 from pr_risk_grade import action
+from pr_risk_grade.github import GitHub, GitHubError
 
 REPO = "example/shop"
 HEAD, BASE = "c" * 40, "b" * 40
@@ -162,6 +163,16 @@ def _from_env(env, first):
     if not env.get("RISK_GRADE_MODEL"):
         raise action.providers.ProviderError("RISK_GRADE_MODEL is not set")
     return first, None
+
+
+class GitHubErrorTest(unittest.TestCase):
+    def test_a_refused_approval_says_why_and_how_to_allow_it(self):
+        body = '{"message":"Unprocessable Entity","errors":["GitHub Actions is not permitted to approve pull requests."],"status":"422"}'
+        gh = GitHub(run=lambda args, stdin: (1, body, "gh: Unprocessable Entity (HTTP 422)\n"))
+        with self.assertRaises(GitHubError) as ctx:
+            gh.approve("example/shop", 7, HEAD, "ok")
+        self.assertIn("not permitted to approve pull requests", str(ctx.exception))
+        self.assertIn("Allow GitHub Actions to create and approve pull requests", str(ctx.exception))
 
 
 if __name__ == "__main__":

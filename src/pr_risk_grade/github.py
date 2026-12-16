@@ -48,7 +48,9 @@ class GitHub:
         if code:
             # gh prints only the HTTP status on stderr; GitHub's reason is in the JSON body on stdout.
             try:
-                reason = json.loads(out).get("message") or ""
+                data = json.loads(out)
+                errors = [e.get("message", "") if isinstance(e, dict) else str(e) for e in data.get("errors") or []]
+                reason = " ".join(s for s in [data.get("message") or "", *errors] if s)
             except (ValueError, AttributeError):
                 reason = ""
             detail = " ".join(s for s in (err.strip(), reason) if s) or out.strip()
