@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pr-risk-grade"
+version = "0.1.0"
+description = "Grade pull requests' risk on four dimensions and decide which can be auto-approved."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = []
+# license: TBD
+
+[project.scripts]
+pr-risk-grade = "pr_risk_grade.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+pr_risk_grade = ["rubric.md", "defaults.toml"]

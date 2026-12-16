@@ -1,0 +1,17 @@
+diff --git a/app/auth/session.py b/app/auth/session.py
+index 1f2e3d4..5a6b7c8 100644
+--- a/app/auth/session.py
++++ b/app/auth/session.py
+@@ -10,9 +10,12 @@ SESSION_TTL = timedelta(hours=12)
+ 
+ def issue_session(user):
+-    token = secrets.token_urlsafe(32)
+-    store.put(token, user.id, ttl=SESSION_TTL)
++    token = jwt.encode({"sub": user.id, "exp": now() + SESSION_TTL}, settings.SESSION_KEY)
+     return token
+ 
+ 
+ def current_user(token):
+-    return store.get(token)
++    claims = jwt.decode(token, settings.SESSION_KEY)
++    return users.get(claims["sub"])

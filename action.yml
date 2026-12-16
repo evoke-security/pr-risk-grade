@@ -1,0 +1,49 @@
+name: PR risk grade
+description: Grade a pull request's risk (architecture, security, blast radius, data), label it, and optionally approve it.
+inputs:
+  mode:
+    description: "shadow: labels only. approve: also submit an approving review when the verdict is approve, and dismiss it when it no longer is."
+    required: false
+    default: shadow
+  config:
+    description: Path of the configuration file in the repository, read from the PR's base commit.
+    required: false
+    default: .github/pr-risk-grade.toml
+  comment:
+    description: "true to keep one verdict comment on the PR."
+    required: false
+    default: "false"
+  approver-login:
+    description: The login that github-token approves and comments as. github-actions[bot] for the default GITHUB_TOKEN.
+    required: false
+    default: github-actions[bot]
+  github-token:
+    description: Token for reading the PR and writing labels and reviews.
+    required: false
+    default: ${{ github.token }}
+outputs:
+  verdict:
+    description: approve, human review, or conversation
+    value: ${{ steps.grade.outputs.verdict }}
+  outcome:
+    description: auto, review, conversation, escalate, or person
+    value: ${{ steps.grade.outputs.outcome }}
+  labels:
+    description: Comma-separated risk/ labels the PR carries after the run
+    value: ${{ steps.grade.outputs.labels }}
+runs:
+  using: composite
+  steps:
+    - id: grade
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        PYTHONPATH: ${{ github.action_path }}/src
+        INPUT_MODE: ${{ inputs.mode }}
+        INPUT_CONFIG: ${{ inputs.config }}
+        INPUT_COMMENT: ${{ inputs.comment }}
+        INPUT_APPROVER: ${{ inputs.approver-login }}
+      run: |
+        args=(github-action --mode "$INPUT_MODE" --config "$INPUT_CONFIG" --approver-login "$INPUT_APPROVER")
+        if [ "$INPUT_COMMENT" = "true" ]; then args+=(--comment); fi
+        python3 -m pr_risk_grade "${args[@]}"

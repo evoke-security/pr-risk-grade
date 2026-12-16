@@ -1,0 +1,15 @@
+diff --git a/app/db/migrations/0042_add_invoice_currency.py b/app/db/migrations/0042_add_invoice_currency.py
+new file mode 100644
+index 0000000..a1c2d3e
+--- /dev/null
++++ b/app/db/migrations/0042_add_invoice_currency.py
+@@ -0,0 +1,9 @@
++from app.db import migration
++
++
++def upgrade(op):
++    op.add_column("invoices", "currency", "varchar(3)", default="USD", nullable=False)
++
++
++def downgrade(op):
++    op.drop_column("invoices", "currency")

@@ -1,0 +1,783 @@
+[
+ {
+  "number": 101,
+  "title": "Add invoice export endpoint",
+  "body": "",
+  "url": "https://github.com/example/shop/pull/101",
+  "state": "MERGED",
+  "isDraft": false,
+  "createdAt": "2026-02-01T10:00:00Z",
+  "mergedAt": "2026-02-02T10:00:00Z",
+  "additions": 1020,
+  "deletions": 300,
+  "changedFiles": 3,
+  "headRefOid": "0000000000000000000000000000000000000065",
+  "author": {
+   "login": "dev1",
+   "__typename": "User"
+  },
+  "commits": {
+   "nodes": [
+    {
+     "commit": {
+      "messageHeadline": "Add invoice export endpoint",
+      "parents": {
+       "totalCount": 1
+      }
+     }
+    }
+   ]
+  },
+  "files": {
+   "totalCount": 3,
+   "nodes": [
+    {
+     "path": "app/api/export.py",
+     "additions": 100,
+     "deletions": 0
+    },
+    {
+     "path": "tests/api/test_export.py",
+     "additions": 20,
+     "deletions": 0
+    },
+    {
+     "path": "uv.lock",
+     "additions": 900,
+     "deletions": 300
+    }
+   ]
+  },
+  "reviews": {
+   "nodes": [
+    {
+     "author": {
+      "login": "rev2",
+      "__typename": "User"
+     },
+     "state": "APPROVED",
+     "submittedAt": "2026-02-01T10:00:00Z"
+    }
+   ]
+  },
+  "reviewThreads": {
+   "nodes": []
+  }
+ },
+ {
+  "number": 102,
+  "title": "Rework session tokens",
+  "body": "",
+  "url": "https://github.com/example/shop/pull/102",
+  "state": "MERGED",
+  "isDraft": false,
+  "createdAt": "2026-02-03T10:00:00Z",
+  "mergedAt": "2026-02-04T10:00:00Z",
+  "additions": 50,
+  "deletions": 30,
+  "changedFiles": 1,
+  "headRefOid": "0000000000000000000000000000000000000066",
+  "author": {
+   "login": "dev1",
+   "__typename": "User"
+  },
+  "commits": {
+   "nodes": [
+    {
+     "commit": {
+      "messageHeadline": "Rework session tokens",
+      "parents": {
+       "totalCount": 1
+      }
+     }
+    }
+   ]
+  },
+  "files": {
+   "totalCount": 1,
+   "nodes": [
+    {
+     "path": "app/auth/session.py",
+     "additions": 50,
+     "deletions": 30
+    }
+   ]
+  },
+  "reviews": {
+   "nodes": [
+    {
+     "author": {
+      "login": "rev1",
+      "__typename": "User"
+     },
+     "state": "CHANGES_REQUESTED",
+     "submittedAt": "2026-02-03T10:00:00Z"
+    },
+    {
+     "author": {
+      "login": "rev1",
+      "__typename": "User"
+     },
+     "state": "APPROVED",
+     "submittedAt": "2026-02-03T10:00:00Z"
+    }
+   ]
+  },
+  "reviewThreads": {
+   "nodes": []
+  }
+ },
+ {
+  "number": 103,
+  "title": "Add retry to webhook sender",
+  "body": "",
+  "url": "https://github.com/example/shop/pull/103",
+  "state": "MERGED",
+  "isDraft": false,
+  "createdAt": "2026-02-05T10:00:00Z",
+  "mergedAt": "2026-02-05T12:00:00Z",
+  "additions": 30,
+  "deletions": 10,
+  "changedFiles": 1,
+  "headRefOid": "0000000000000000000000000000000000000067",
+  "author": {
+   "login": "dev1",
+   "__typename": "User"
+  },
+  "commits": {
+   "nodes": [
+    {
+     "commit": {
+      "messageHeadline": "Add retry to webhook sender",
+      "parents": {
+       "totalCount": 1
+      }
+     }
+    }
+   ]
+  },
+  "files": {
+   "totalCount": 1,
+   "nodes": [
+    {
+     "path": "app/webhooks/send.py",
+     "additions": 30,
+     "deletions": 10
+    }
+   ]
+  },
+  "reviews": {
+   "nodes": [
+    {
+     "author": {
+      "login": "dev1",
+      "__typename": "User"
+     },
+     "state": "APPROVED",
+     "submittedAt": "2026-02-05T10:00:00Z"
+    }
+   ]
+  },
+  "reviewThreads": {
+   "nodes": []
+  }
+ },
+ {
+  "number": 104,
+  "title": "Add orders table",
+  "body": "",
+  "url": "https://github.com/example/shop/pull/104",
+  "state": "MERGED",
+  "isDraft": false,
+  "createdAt": "2026-02-06T10:00:00Z",
+  "mergedAt": "2026-02-07T10:00:00Z",
+  "additions": 70,
+  "deletions": 0,
+  "changedFiles": 2,
+  "headRefOid": "0000000000000000000000000000000000000068",
+  "author": {
+   "login": "dev1",
+   "__typename": "User"
+  },
+  "commits": {
+   "nodes": [
+    {
+     "commit": {
+      "messageHeadline": "Add orders table",
+      "parents": {
+       "totalCount": 1
+      }
+     }
+    }
+   ]
+  },
+  "files": {
+   "totalCount": 2,
+   "nodes": [
+    {
+     "path": "app/db/migrations/0043_orders.py",
+     "additions": 40,
+     "deletions": 0
+    },
+    {
+     "path": "app/orders/model.py",
+     "additions": 30,
+     "deletions": 0
+    }
+   ]
+  },
+  "reviews": {
+   "nodes": [
+    {
+     "author": {
+      "login": "rev2",
+      "__typename": "User"
+     },
+     "state": "APPROVED",
+     "submittedAt": "2026-02-06T10:00:00Z"
+    }
+   ]
+  },
+  "reviewThreads": {
+   "nodes": []
+  }
+ },
+ {
+  "number": 105,
+  "title": "Scope reports to the tenant",
+  "body": "",
+  "url": "https://github.com/example/shop/pull/105",
+  "state": "MERGED",
+  "isDraft": false,
+  "createdAt": "2026-02-08T10:00:00Z",
+  "mergedAt": "2026-02-09T10:00:00Z",
+  "additions": 60,
+  "deletions": 20,
+  "changedFiles": 1,
+  "headRefOid": "0000000000000000000000000000000000000069",
+  "author": {
+   "login": "dev1",
+   "__typename": "User"
+  },
+  "commits": {
+   "nodes": [
+    {
+     "commit": {
+      "messageHeadline": "Scope reports to the tenant",
+      "parents": {
+       "totalCount": 1
+      }
+     }
+    }
+   ]
+  },
+  "files": {
+   "totalCount": 1,
+   "nodes": [
+    {
+     "path": "app/reports/query.py",
+     "additions": 60,
+     "deletions": 20
+    }
+   ]
+  },
+  "reviews": {
+   "nodes": [
+    {
+     "author": {
+      "login": "rev1",
+      "__typename": "User"
+     },
+     "state": "APPROVED",
+     "submittedAt": "2026-02-08T10:00:00Z"
+    }
+   ]
+  },
+  "reviewThreads": {
+   "nodes": []
+  }
+ },
+ {
+  "number": 106,
+  "title": "Tweak copy on the settings page",
+  "body": "",
+  "url": "https://github.com/example/shop/pull/106",
+  "state": "MERGED",
+  "isDraft": false,
+  "createdAt": "2026-02-10T10:00:00Z",
+  "mergedAt": "2026-02-10T11:00:00Z",
+  "additions": 6,
+  "deletions": 4,
+  "changedFiles": 1,
+  "headRefOid": "000000000000000000000000000000000000006a",
+  "author": {
+   "login": "dev1",
+   "__typename": "User"
+  },
+  "commits": {
+   "nodes": [
+    {
+     "commit": {
+      "messageHeadline": "Tweak copy on the settings page",
+      "parents": {
+       "totalCount": 1
+      }
+     }
+    }
+   ]
+  },
+  "files": {
+   "totalCount": 1,
+   "nodes": [
+    {
+     "path": "web/src/settings/Settings.vue",
+     "additions": 6,
+     "deletions": 4
+    }
+   ]
+  },
+  "reviews": {
+   "nodes": [
+    {
+     "author": {
+      "login": "ci-bot",
+      "__typename": "Bot"
+     },
+     "state": "CHANGES_REQUESTED",
+     "submittedAt": "2026-02-10T10:00:00Z"
+    },
+    {
+     "author": {
+      "login": "rev1",
+      "__typename": "User"
+     },
+     "state": "APPROVED",
+     "submittedAt": "2026-02-10T10:00:00Z"
+    }
+   ]
+  },
+  "reviewThreads": {
+   "nodes": [
+    {
+     "comments": {
+      "nodes": [
+       {
+        "author": {
+         "login": "ci-bot",
+         "__typename": "Bot"
+        }
+       }
+      ]
+     }
+    }
+   ]
+  }
+ },
+ {
+  "number": 107,
+  "title": "Refactor the pricing module",
+  "body": "",
+  "url": "https://github.com/example/shop/pull/107",
+  "state": "MERGED",
+  "isDraft": false,
+  "createdAt": "2026-02-11T10:00:00Z",
+  "mergedAt": "2026-02-12T10:00:00Z",
+  "additions": 100,
+  "deletions": 50,
+  "changedFiles": 1,
+  "headRefOid": "000000000000000000000000000000000000006b",
+  "author": {
+   "login": "dev1",
+   "__typename": "User"
+  },
+  "commits": {
+   "nodes": [
+    {
+     "commit": {
+      "messageHeadline": "Refactor the pricing module",
+      "parents": {
+       "totalCount": 1
+      }
+     }
+    }
+   ]
+  },
+  "files": {
+   "totalCount": 1,
+   "nodes": [
+    {
+     "path": "app/pricing/core.py",
+     "additions": 100,
+     "deletions": 50
+    }
+   ]
+  },
+  "reviews": {
+   "nodes": [
+    {
+     "author": {
+      "login": "rev2",
+      "__typename": "User"
+     },
+     "state": "APPROVED",
+     "submittedAt": "2026-02-11T10:00:00Z"
+    }
+   ]
+  },
+  "reviewThreads": {
+   "nodes": [
+    {
+     "comments": {
+      "nodes": [
+       {
+        "author": {
+         "login": "rev1",
+         "__typename": "User"
+        }
+       }
+      ]
+     }
+    }
+   ]
+  }
+ },
+ {
+  "number": 108,
+  "title": "Store prices in cents",
+  "body": "",
+  "url": "https://github.com/example/shop/pull/108",
+  "state": "MERGED",
+  "isDraft": false,
+  "createdAt": "2026-02-13T10:00:00Z",
+  "mergedAt": "2026-02-14T10:00:00Z",
+  "additions": 20,
+  "deletions": 10,
+  "changedFiles": 1,
+  "headRefOid": "000000000000000000000000000000000000006c",
+  "author": {
+   "login": "dev1",
+   "__typename": "User"
+  },
+  "commits": {
+   "nodes": [
+    {
+     "commit": {
+      "messageHeadline": "Store prices in cents",
+      "parents": {
+       "totalCount": 1
+      }
+     }
+    }
+   ]
+  },
+  "files": {
+   "totalCount": 1,
+   "nodes": [
+    {
+     "path": "app/pricing/store.py",
+     "additions": 20,
+     "deletions": 10
+    }
+   ]
+  },
+  "reviews": {
+   "nodes": [
+    {
+     "author": {
+      "login": "rev1",
+      "__typename": "User"
+     },
+     "state": "APPROVED",
+     "submittedAt": "2026-02-13T10:00:00Z"
+    }
+   ]
+  },
+  "reviewThreads": {
+   "nodes": []
+  }
+ },
+ {
+  "number": 110,
+  "title": "fix: export endpoint returns 500 on an empty range",
+  "body": "The endpoint from #101 crashes when no invoices match.",
+  "url": "https://github.com/example/shop/pull/110",
+  "state": "OPEN",
+  "isDraft": false,
+  "createdAt": "2026-02-05T10:00:00Z",
+  "mergedAt": null,
+  "additions": 3,
+  "deletions": 1,
+  "changedFiles": 1,
+  "headRefOid": "000000000000000000000000000000000000006e",
+  "author": {
+   "login": "dev1",
+   "__typename": "User"
+  },
+  "commits": {
+   "nodes": [
+    {
+     "commit": {
+      "messageHeadline": "fix: export endpoint returns 500 on an empty range",
+      "parents": {
+       "totalCount": 1
+      }
+     }
+    }
+   ]
+  },
+  "files": {
+   "totalCount": 1,
+   "nodes": [
+    {
+     "path": "app/api/export.py",
+     "additions": 3,
+     "deletions": 1
+    }
+   ]
+  },
+  "reviews": {
+   "nodes": []
+  },
+  "reviewThreads": {
+   "nodes": []
+  }
+ },
+ {
+  "number": 111,
+  "title": "Revert \"Add retry to webhook sender\"",
+  "body": "Reverts example/shop#103",
+  "url": "https://github.com/example/shop/pull/111",
+  "state": "OPEN",
+  "isDraft": false,
+  "createdAt": "2026-02-06T09:00:00Z",
+  "mergedAt": null,
+  "additions": 10,
+  "deletions": 30,
+  "changedFiles": 1,
+  "headRefOid": "000000000000000000000000000000000000006f",
+  "author": {
+   "login": "dev1",
+   "__typename": "User"
+  },
+  "commits": {
+   "nodes": [
+    {
+     "commit": {
+      "messageHeadline": "Revert \"Add retry to webhook sender\"",
+      "parents": {
+       "totalCount": 1
+      }
+     }
+    }
+   ]
+  },
+  "files": {
+   "totalCount": 1,
+   "nodes": [
+    {
+     "path": "app/webhooks/send.py",
+     "additions": 10,
+     "deletions": 30
+    }
+   ]
+  },
+  "reviews": {
+   "nodes": []
+  },
+  "reviewThreads": {
+   "nodes": []
+  }
+ },
+ {
+  "number": 112,
+  "title": "Fix the settings page heading",
+  "body": "Follow-up to https://github.com/example/shop/pull/106",
+  "url": "https://github.com/example/shop/pull/112",
+  "state": "OPEN",
+  "isDraft": false,
+  "createdAt": "2026-02-28T12:00:00Z",
+  "mergedAt": null,
+  "additions": 1,
+  "deletions": 1,
+  "changedFiles": 1,
+  "headRefOid": "0000000000000000000000000000000000000070",
+  "author": {
+   "login": "dev1",
+   "__typename": "User"
+  },
+  "commits": {
+   "nodes": [
+    {
+     "commit": {
+      "messageHeadline": "Fix the settings page heading",
+      "parents": {
+       "totalCount": 1
+      }
+     }
+    }
+   ]
+  },
+  "files": {
+   "totalCount": 1,
+   "nodes": [
+    {
+     "path": "web/src/settings/Settings.vue",
+     "additions": 1,
+     "deletions": 1
+    }
+   ]
+  },
+  "reviews": {
+   "nodes": []
+  },
+  "reviewThreads": {
+   "nodes": []
+  }
+ },
+ {
+  "number": 113,
+  "title": "Fix rounding when storing prices",
+  "body": "Follow-up to #108.",
+  "url": "https://github.com/example/shop/pull/113",
+  "state": "OPEN",
+  "isDraft": false,
+  "createdAt": "2026-02-19T10:00:00Z",
+  "mergedAt": null,
+  "additions": 2,
+  "deletions": 2,
+  "changedFiles": 1,
+  "headRefOid": "0000000000000000000000000000000000000071",
+  "author": {
+   "login": "dev1",
+   "__typename": "User"
+  },
+  "commits": {
+   "nodes": [
+    {
+     "commit": {
+      "messageHeadline": "Fix rounding when storing prices",
+      "parents": {
+       "totalCount": 1
+      }
+     }
+    }
+   ]
+  },
+  "files": {
+   "totalCount": 1,
+   "nodes": [
+    {
+     "path": "app/pricing/store.py",
+     "additions": 2,
+     "deletions": 2
+    }
+   ]
+  },
+  "reviews": {
+   "nodes": []
+  },
+  "reviewThreads": {
+   "nodes": []
+  }
+ },
+ {
+  "number": 114,
+  "title": "docs: mention the export endpoint (#101)",
+  "body": "",
+  "url": "https://github.com/example/shop/pull/114",
+  "state": "OPEN",
+  "isDraft": false,
+  "createdAt": "2026-02-03T10:00:00Z",
+  "mergedAt": null,
+  "additions": 5,
+  "deletions": 0,
+  "changedFiles": 1,
+  "headRefOid": "0000000000000000000000000000000000000072",
+  "author": {
+   "login": "dev1",
+   "__typename": "User"
+  },
+  "commits": {
+   "nodes": [
+    {
+     "commit": {
+      "messageHeadline": "docs: mention the export endpoint (#101)",
+      "parents": {
+       "totalCount": 1
+      }
+     }
+    }
+   ]
+  },
+  "files": {
+   "totalCount": 1,
+   "nodes": [
+    {
+     "path": "docs/export.md",
+     "additions": 5,
+     "deletions": 0
+    }
+   ]
+  },
+  "reviews": {
+   "nodes": []
+  },
+  "reviewThreads": {
+   "nodes": []
+  }
+ },
+ {
+  "number": 115,
+  "title": "Handle reports without a tenant",
+  "body": "Missed case from #105.",
+  "url": "https://github.com/example/shop/pull/115",
+  "state": "OPEN",
+  "isDraft": false,
+  "createdAt": "2026-02-11T10:00:00Z",
+  "mergedAt": null,
+  "additions": 4,
+  "deletions": 1,
+  "changedFiles": 1,
+  "headRefOid": "0000000000000000000000000000000000000073",
+  "author": {
+   "login": "dev1",
+   "__typename": "User"
+  },
+  "commits": {
+   "nodes": [
+    {
+     "commit": {
+      "messageHeadline": "Merge branch 'main' into reports",
+      "parents": {
+       "totalCount": 2
+      }
+     }
+    },
+    {
+     "commit": {
+      "messageHeadline": "fix(reports): handle a missing tenant",
+      "parents": {
+       "totalCount": 1
+      }
+     }
+    }
+   ]
+  },
+  "files": {
+   "totalCount": 1,
+   "nodes": [
+    {
+     "path": "app/reports/query.py",
+     "additions": 4,
+     "deletions": 1
+    }
+   ]
+  },
+  "reviews": {
+   "nodes": []
+  },
+  "reviewThreads": {
+   "nodes": []
+  }
+ }
+]

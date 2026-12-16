@@ -1,0 +1,34 @@
+# Copy to .github/workflows/pr-risk-grade.yml. Starts in shadow mode: labels only.
+name: PR risk grade
+
+on:
+  pull_request:
+    types: [opened, reopened, ready_for_review, synchronize]
+
+# Shadow mode needs only these. Approve mode needs the same, plus the repository setting
+# "Allow GitHub Actions to create and approve pull requests" when using GITHUB_TOKEN.
+permissions:
+  contents: read
+  pull-requests: write
+
+# A newer push cancels the run for the older one.
+concurrency:
+  group: pr-risk-grade-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  grade:
+    # Fork PRs get no secrets and a read-only token under pull_request, so they are skipped.
+    if: github.event.pull_request.draft == false && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: evoke-security/pr-risk-grade@v0
+        env:
+          RISK_GRADE_PROVIDER: anthropic
+          RISK_GRADE_MODEL: ${{ vars.RISK_GRADE_MODEL }}
+          # Optional second look for uncertain, refused or oversized PRs:
+          # RISK_GRADE_ESCALATE_MODEL: ${{ vars.RISK_GRADE_ESCALATE_MODEL }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        with:
+          mode: shadow

@@ -1,0 +1,104 @@
+# pr-risk-grade configuration.
+#
+# Copy this file to .github/pr-risk-grade.toml (or pass --config) and edit it. A key you leave out
+# keeps the value shown here; a list you set (always_human, uncounted) replaces the default list.
+# The GitHub Action reads this file from the pull request's base commit, never from the pull
+# request itself, and a change to it always goes to a person.
+
+[repository]
+# One line on what the repository is, given to the grader with the repository's name.
+# Example: "a Django web app and its Celery workers for a B2B invoicing product".
+description = ""
+
+[policy]
+# A PR is auto-approved when every dimension is at or below its ceiling.
+auto_max = "medium"
+# Per-dimension ceilings that override auto_max, e.g. { data = "low" }.
+ceilings = {}
+# Any dimension at or above this level: human review plus "this should be a conversation".
+conversation_at = "critical"
+# A would-be approval escalates to the second look when the grader puts this much probability
+# or more on the levels above a dimension's ceiling. Without a second look, it goes to a person.
+escalate_at = 0.15
+# Diffs longer than this (characters) are not sent to the first grader: they escalate.
+max_diff_chars = 400000
+# Whether a PR graded from a diff cut to fit can be auto-approved.
+allow_auto_on_cut_diff = false
+# Path to your own rubric (Markdown, same sections as the built-in one), relative to the repo
+# root. Empty uses the built-in rubric.
+rubric = ""
+
+[escalate]
+# Longest diff (characters) sent to the second look; longer diffs are cut and graded from part.
+max_diff_chars = 400000
+
+[replay]
+# A later fix PR that names a merged PR within this many days counts as a follow-up fix.
+follow_up_days = 14
+# Logins that never count as people when deciding whether a reviewer flagged something,
+# besides GitHub Apps (bots) and the PR's author.
+machine_reviewers = []
+
+# Paths that always go to a person, whatever the grades. A PR touching any of them is not graded.
+# Pattern forms:
+#   "name/"      a directory with this name anywhere in the path ("alembic/versions/" also works)
+#   "glob"       no slash: matched against the file name anywhere (Dockerfile*, *.tf)
+#   "dir/glob"   contains a slash: matched from the repository root; ** spans directories
+# The config file itself and a custom rubric are always added to these.
+
+[[always_human]]
+name = "database migration"
+patterns = ["migrations/", "alembic/versions/", "db/migrate/"]
+
+[[always_human]]
+name = "CI and repository settings"
+patterns = [".github/"]
+
+[[always_human]]
+name = "infrastructure or deploy file"
+patterns = [
+  "deploy/",
+  "infrastructure/",
+  "Dockerfile*",
+  "docker-compose*.yml",
+  "docker-compose*.yaml",
+  "compose.yml",
+  "compose.yaml",
+  "*.tf",
+  "*.tfvars",
+  "*.hcl",
+  "ecspresso.yml",
+  "ecs-task-def.json",
+  "amplify.yml",
+  "customHttp.yml",
+]
+
+[[always_human]]
+name = "agent or tooling instruction file"
+patterns = [
+  "AGENTS.md",
+  "CLAUDE.md",
+  "GEMINI.md",
+  "REVIEW.md",
+  "SKILL.md",
+  ".cursorrules",
+  ".agents/",
+  ".claude/",
+  ".codex/",
+  ".cursor/",
+  ".greptile/",
+]
+
+[sizing]
+# Files that don't count toward a PR's size (lockfiles, generated code).
+uncounted = [
+  "uv.lock",
+  "poetry.lock",
+  "package-lock.json",
+  "pnpm-lock.yaml",
+  "yarn.lock",
+  "Cargo.lock",
+  "go.sum",
+  "__generated__/",
+  "*.generated.*",
+]
