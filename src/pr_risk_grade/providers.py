@@ -23,7 +23,7 @@ import urllib.request
 from .policy import DIMENSION_IDS, LEVELS
 
 TOOL = "submit_grades"
-MAX_OUTPUT_TOKENS = 2048
+MAX_OUTPUT_TOKENS = 8192
 TIMEOUT = 180
 RETRY_STATUSES = (429, 500, 502, 503, 504, 529)
 TOO_LONG = re.compile(r"context_length|context window|maximum context|prompt is too long|too many tokens|too long", re.I)
@@ -110,6 +110,11 @@ class Provider:
             status, body = self.post(url, headers, payload)
             if status == 200:
                 return self.parse(body)
+            if self.adapt(status, body, payload):
+                url, headers, payload = self.request(system, user)
+                status, body = self.post(url, headers, payload)
+                if status == 200:
+                    return self.parse(body)
             if status in (400, 413) and TOO_LONG.search(body or ""):
                 raise TooLong(f"{self.label}: the input is too long")
             if status in RETRY_STATUSES and attempt < 2:
@@ -118,6 +123,10 @@ class Provider:
             first = body.splitlines()[0][:200] if body else ""
             raise ProviderError(f"{self.label} returned {status}: {first}")
         raise AssertionError("unreachable")
+
+    def adapt(self, status: int, body: str, sent: dict) -> bool:
+        """Change the request after a rejection of `sent` this provider can work around; True to resend it."""
+        return False
 
     def request(self, system: str, user: str) -> tuple[str, dict, dict]:
         raise NotImplementedError
@@ -130,15 +139,26 @@ class Anthropic(Provider):
     """The Messages API, with the grades forced through one tool call."""
 
     name = "anthropic"
+    # Some models reject a forced tool call; for those the tool is offered and the prompt asks for it.
+    forced = True
+
+    def adapt(self, status, body, sent):
+        # Judged by the request that was rejected, not self.forced: parallel replay jobs share a provider.
+        if status == 400 and "tool_choice" in (body or "") and sent.get("tool_choice", {}).get("type") == "tool":
+            self.forced = False
+            return True
+        return False
 
     def request(self, system, user):
+        if not self.forced:
+            system += f"\n\nAnswer only by calling the {TOOL} tool, once. Don't answer in text."
         payload = {
             "model": self.model,
             "max_tokens": MAX_OUTPUT_TOKENS,
             "system": system,
             "messages": [{"role": "user", "content": user}],
             "tools": [{"name": TOOL, "description": "Submit the risk grades for this pull request.", "input_schema": SCHEMA}],
-            "tool_choice": {"type": "tool", "name": TOOL},
+            "tool_choice": {"type": "tool", "name": TOOL} if self.forced else {"type": "auto"},
         }
         if self.temperature is not None:
             payload["temperature"] = self.temperature

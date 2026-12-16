@@ -87,28 +87,34 @@ class Grader:
         self.cache = pathlib.Path(cache_dir) / "answers" if cache_dir else None
 
     def _ask(self, provider: Provider, text: str) -> dict:
+        """Grades from `provider`, asking up to three times when the answer is malformed (models
+        occasionally break the JSON). Only answers that can be used are cached."""
         key = hashlib.sha256("\0".join([provider.fingerprint, self.system, text]).encode()).hexdigest()
         path = self.cache / key[:2] / f"{key}.json" if self.cache else None
-        if path and path.exists():
-            hit = json.loads(path.read_text())
-        else:
-            try:
-                hit = {"grades": provider.grade(self.system, text)}
-            except TooLong:
-                hit = {"error": "too_long"}
-            except Refused:
-                hit = {"error": "refused"}
-            if path:
+        hit = json.loads(path.read_text()) if path and path.exists() else None
+        fresh = False
+        for _ in range(3):
+            if hit is None:
+                fresh = True
+                try:
+                    hit = {"grades": provider.grade(self.system, text)}
+                except TooLong:
+                    hit = {"error": "too_long"}
+                except Refused:
+                    hit = {"error": "refused"}
+            score = policy.parse_grades(hit["grades"], with_p=True) if "grades" in hit else None
+            if score is None and "grades" in hit:
+                hit = None
+                continue
+            if path and fresh:
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text(json.dumps(hit))
-        if hit.get("error") == "too_long":
-            raise TooLong(provider.label)
-        if hit.get("error") == "refused":
-            raise Refused(provider.label)
-        score = policy.parse_grades(hit["grades"], with_p=True)
-        if score is None:
-            raise ProviderError(f"{provider.label} gave no usable grades")
-        return score
+            if hit.get("error") == "too_long":
+                raise TooLong(provider.label)
+            if hit.get("error") == "refused":
+                raise Refused(provider.label)
+            return score
+        raise ProviderError(f"{provider.label} gave no usable grades")
 
     def grade(self, pr: dict, diff: str | None) -> dict:
         """The result for one PR (see result()). Raises ProviderError when grading fails."""

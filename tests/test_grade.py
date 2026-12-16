@@ -102,6 +102,16 @@ class GradeTest(unittest.TestCase):
         with self.assertRaises(ProviderError):
             self.grader(FakeProvider(lambda u: {"dimensions": {}, "sync": False})).grade(EXPORT_PR, EXPORT)
 
+    def test_a_malformed_answer_is_asked_again_and_never_cached(self):
+        answers = [{"dimensions": '{"architecture": {"level": "low"', "sync": False},
+                   model_grades(levels={"data": "high"})]
+        with tempfile.TemporaryDirectory() as tmp:
+            first = FakeProvider(lambda u: answers.pop(0))
+            out = self.grader(first, cache_dir=tmp).grade(EXPORT_PR, EXPORT)
+            self.assertEqual((out["outcome"], len(first.calls)), ("review", 2))
+            again = FakeProvider(never)
+            self.assertEqual(self.grader(again, cache_dir=tmp).grade(EXPORT_PR, EXPORT)["outcome"], "review")
+
     def test_the_cache_answers_the_same_question_once(self):
         with tempfile.TemporaryDirectory() as tmp:
             first = FakeProvider(lambda u: model_grades(levels={"data": "high"}))

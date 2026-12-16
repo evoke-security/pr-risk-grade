@@ -61,6 +61,12 @@ class PolicyTest(unittest.TestCase):
         g["dimensions"]["data"]["level"] = "severe"
         self.assertIsNone(policy.parse_grades(g, with_p=True))
 
+    def test_dimensions_sent_as_a_json_string_are_decoded(self):
+        g = support.model_grades(levels={"security": "high"})
+        as_string = {**g, "dimensions": json.dumps(g["dimensions"])}
+        self.assertEqual(policy.parse_grades(as_string, with_p=True), policy.parse_grades(g, with_p=True))
+        self.assertIsNone(policy.parse_grades({**g, "dimensions": "{not json"}, with_p=True))
+
 
 class DecideManualTest(unittest.TestCase):
     def grades(self, **levels):

@@ -52,6 +52,20 @@ class AnthropicTest(unittest.TestCase):
         with self.assertRaises(TooLong):
             p.grade("s", "u")
 
+    def test_a_model_that_rejects_a_forced_tool_call_is_asked_for_it_instead(self):
+        body = {"stop_reason": "tool_use", "content": [{"type": "thinking", "thinking": "..."},
+                                                       {"type": "tool_use", "name": "submit_grades", "input": GRADES}]}
+        rejected = '{"type":"error","error":{"type":"invalid_request_error","message":"tool_choice: type \\"tool\\" and \\"any\\" are not supported for this model."}}'
+        p, rec = anthropic((400, rejected), (200, json.dumps(body)), (200, json.dumps(body)))
+        self.assertEqual(p.grade("SYSTEM", "USER"), GRADES)
+        retry = rec.sent[1][2]
+        self.assertEqual(retry["tool_choice"], {"type": "auto"})
+        self.assertIn("submit_grades", retry["system"])
+        # The provider remembers, so the next PR doesn't pay for the rejection again.
+        p.grade("SYSTEM", "USER")
+        self.assertEqual(len(rec.sent), 3)
+        self.assertEqual(rec.sent[2][2]["tool_choice"], {"type": "auto"})
+
     def test_overload_is_retried(self):
         body = {"stop_reason": "tool_use", "content": [{"type": "tool_use", "name": "submit_grades", "input": GRADES}]}
         p, rec = anthropic((529, "overloaded"), (200, json.dumps(body)))

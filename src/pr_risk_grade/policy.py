@@ -13,6 +13,8 @@ Outcomes:
 
 from __future__ import annotations
 
+import json
+
 DIMENSIONS = [("architecture", "Architecture"), ("security", "Security"), ("blast_radius", "Blast radius"), ("data", "Data")]
 DIMENSION_IDS = [i for i, _ in DIMENSIONS]
 LEVELS = ["low", "medium", "high", "critical"]
@@ -30,7 +32,13 @@ GRADES_SHAPE = '{"dimensions": {"architecture": {"level": "low", "why": "..."}, 
 def parse_grades(data, with_p: bool = False):
     """Grades → {dims: {id: {level, why[, p]}}, sync}, or None when they don't have that shape.
 
-    With `with_p`, each dimension must also carry `p`, a probability per level (normalized here)."""
+    With `with_p`, each dimension must also carry `p`, a probability per level (normalized here).
+    Models sometimes send `dimensions` as a JSON string instead of an object; that is decoded."""
+    if isinstance(data, dict) and isinstance(data.get("dimensions"), str):
+        try:
+            data = {**data, "dimensions": json.loads(data["dimensions"])}
+        except json.JSONDecodeError:
+            return None
     if not isinstance(data, dict) or not isinstance(data.get("dimensions"), dict):
         return None
     dims = {}
