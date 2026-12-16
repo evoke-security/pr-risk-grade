@@ -46,7 +46,13 @@ class GitHub:
     def gh(self, *args: str, stdin: str | None = None) -> str:
         code, out, err = self.run(list(args), stdin)
         if code:
-            raise GitHubError(f"gh {' '.join(args[:3])} failed: {(err or out).strip()[:300]}")
+            # gh prints only the HTTP status on stderr; GitHub's reason is in the JSON body on stdout.
+            try:
+                reason = json.loads(out).get("message") or ""
+            except (ValueError, AttributeError):
+                reason = ""
+            detail = " ".join(s for s in (err.strip(), reason) if s) or out.strip()
+            raise GitHubError(f"gh {' '.join(args[:3])} failed: {detail[:300]}")
         return out
 
     def api(self, path: str, *args: str, stdin: str | None = None):
@@ -121,8 +127,15 @@ class GitHub:
         return [json.loads(line) for line in out.splitlines() if line.strip()]
 
     def approve(self, repo: str, number: int, commit: str, body: str) -> None:
-        self.api(f"repos/{repo}/pulls/{number}/reviews", "-X", "POST", "--input", "-",
-                 stdin=json.dumps({"commit_id": commit, "event": "APPROVE", "body": body}))
+        try:
+            self.api(f"repos/{repo}/pulls/{number}/reviews", "-X", "POST", "--input", "-",
+                     stdin=json.dumps({"commit_id": commit, "event": "APPROVE", "body": body}))
+        except GitHubError as e:
+            if "not permitted to approve" in str(e):
+                raise GitHubError(f"{e} Turn on \"Allow GitHub Actions to create and approve pull requests\" in the "
+                                  "repository's Actions settings (and the organization's, if it restricts this), "
+                                  "or pass a GitHub App token as github-token.") from None
+            raise
 
     def dismiss(self, repo: str, number: int, review_id: int, message: str) -> None:
         self.api(f"repos/{repo}/pulls/{number}/reviews/{review_id}/dismissals", "-X", "PUT", "--input", "-",

@@ -139,7 +139,9 @@ steps:
 - **`mode: approve`**: also submits an approving review, bound to the graded commit, when the
   verdict is approve, and dismisses its own earlier approvals when a later push isn't approved or
   grading fails. With the default `GITHUB_TOKEN`, enable *Settings → Actions → General → Allow
-  GitHub Actions to create and approve pull requests*. Turn on *Dismiss stale pull request
+  GitHub Actions to create and approve pull requests*; if your organization turns that off, the
+  repository can't turn it on, so pass a GitHub App's token as `github-token` and its bot login as
+  `approver-login` instead. Turn on *Dismiss stale pull request
   approvals when new commits are pushed* in your branch rules as well.
 - **`comment: true`**: keeps one verdict comment on the PR.
 
