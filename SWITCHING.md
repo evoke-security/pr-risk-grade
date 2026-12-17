@@ -1,9 +1,8 @@
 # Tightening and relaxing the policy
 
-Once approvals are on, treat each week of auto-approved PRs as a lot in acceptance sampling and
-switch between policies the way MIL-STD-105 switches between normal, tightened and reduced
-inspection. The thresholds below are the ones the original deployment used; adjust them to your
-volume.
+Once approvals are on, treat each week of auto-approved PRs as a lot in acceptance sampling. Then
+move between policies the way MIL-STD-105 moves a supplier between normal, tightened and reduced
+inspection. The thresholds below are the ones we started with. Adjust them to your volume.
 
 ## States
 
@@ -16,15 +15,14 @@ volume.
 
 ## A bad week
 
-A week is bad when any of these happens to a PR the policy approved:
+A week is bad if a PR the policy approved:
 
-- it is reverted (write up why within a week);
-- a severity 1 or 2 incident is traced to it;
-- the weekly spot check, where a person reads five approved PRs after they merge, would have asked
-  for changes on more than one in ten.
+- gets reverted (write up why within a week)
+- is the cause of a severity 1 or 2 incident
 
-Also watch the four-week follow-up fix rate: more than 5 points above same-size reviewed PRs
-counts as a bad week.
+It's also bad if the weekly spot check, where a person reads five approved PRs after they merge,
+would have asked for changes on more than one in ten. Or if the four-week follow-up fix rate runs
+more than 5 points above reviewed PRs of the same size.
 
 ## Switching rules
 
@@ -32,7 +30,7 @@ counts as a bad week.
 | --- | --- |
 | Normal → tightened: 2 of 5 consecutive lots rejected | Two bad weeks within five: tighten. Two reverts within four weeks: go straight to Shadow. |
 | Tightened → normal: 5 consecutive lots accepted | Five clean weeks in a row: back to Normal. |
-| Normal → reduced: 10 consecutive lots accepted, steady production, and the responsible authority approves | Relax only after at least ten clean weeks (four at the earliest, with a month of live data), follow-up fixes at or under reviewed PRs, and sign-off from the owner named in your decision record. |
+| Normal → reduced: 10 consecutive lots accepted, steady production, and the responsible authority approves | Relax only after at least ten clean weeks (four at the earliest, with a month of live data), follow-up fixes at or under reviewed PRs, and sign-off from whoever owns the decision. |
 | Reduced → normal: a lot rejected, or production irregular or delayed | Any bad week, or any irregular production (below): back to Normal. |
 | Discontinue after 5 rejected lots on tightened inspection | Five bad weeks while tightened, or any severity 1 or 2 incident: Shadow until the postmortem decides. |
 
@@ -41,13 +39,13 @@ counts as a bad week.
 A change to the model, the provider, the rubric, the prompt, the policy settings or this tool's
 version is a new production process. When one ships:
 
-- reset the clean-week count to zero;
-- drop from Relaxed to Normal;
-- run `pr-risk-grade replay` with the new setup before approvals resume. Cached answers are keyed by
-  the exact prompt and model, so a changed setup is graded fresh.
+- reset the clean-week count to zero
+- drop from Relaxed to Normal
+- run `pr-risk-grade replay` with the new setup before approvals resume (the cache is keyed by the
+  exact prompt and model, so the new setup gets graded fresh)
 
 ## Review dates
 
-Put the decision on the calendar at weeks 4, 8 and 12 after approvals go on. Week 4: keep, tune or
-pause. Week 8: with a month of live data, consider relaxing. Week 12: settle the steady state or go
-back to Shadow.
+Put three dates on the calendar when approvals go on. At week 4, decide whether to keep, tune or
+pause. At week 8, with a month of live data behind you, consider relaxing. By week 12, settle on a
+steady state or go back to Shadow.

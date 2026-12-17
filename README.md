@@ -1,21 +1,24 @@
 # pr-risk-grade
 
-Grades a pull request's risk on four dimensions with a language model and decides whether it can
-be auto-approved, needs a normal review, or should also be talked through before it merges. It
-comes with a replay command that grades the PRs your repository merged over the last N days, so
-you can see what your auto-approval rate would have been, and how those PRs turned out, before you
-turn anything on.
+pr-risk-grade asks a language model to grade a pull request's risk on four dimensions, then
+decides whether the PR can be auto-approved, needs a normal review, or should be talked through
+before it merges.
 
-A person still merges every PR. The tool only labels, and in approve mode, approves.
+Before you turn any of that on, `pr-risk-grade replay` grades the PRs your repository merged in the
+last N days and tells you what share it would have approved and how those PRs turned out.
+
+The tool adds labels and, in approve mode, an approving review. It never merges; a person still
+does that.
 
 ## How a PR is decided
 
-1. **Paths that always go to a person.** A PR that touches a database migration, `.github/`,
+1. Some paths always go to a person. A PR that touches a database migration, `.github/`,
    infrastructure or deploy files, or agent instruction files (`AGENTS.md`, `CLAUDE.md`,
-   `SKILL.md`, `.claude/` and similar) is not graded. Its verdict is human review. The list is
+   `SKILL.md`, `.claude/` and similar) skips the model and goes to human review. The list lives
    in the configuration file, and the configuration file itself is always on it.
-2. **Four grades.** The model reads the PR's title, file list and diff (never its description)
-   and grades each dimension low, medium, high or critical against [the rubric](src/pr_risk_grade/rubric.md):
+2. Everything else gets four grades. The model reads the PR's title, file list and diff (never
+   its description) and grades each dimension low, medium, high or critical against
+   [the rubric](src/pr_risk_grade/rubric.md):
 
    | Dimension | The question | Critical looks like |
    | --- | --- | --- |
@@ -24,17 +27,17 @@ A person still merges every PR. The tool only labels, and in approve mode, appro
    | Blast radius | If it's wrong, how much breaks? | Product down or data corrupted for every customer |
    | Data | Does it change stored data? | Irreversible deletion or rewrite at scale |
 
-3. **The policy.**
-   - Every dimension medium or lower: **approve**.
-   - Any dimension high: **human review**.
-   - Any dimension critical: **conversation**, a human review plus a note that the PR should be
-     discussed before it merges.
-   - A PR that only brings commits from another branch (a branch sync): human review.
-4. **Escalation.** The model also gives a probability for each level. When it would approve but
-   puts 15% or more on the levels above a dimension's ceiling, when the diff is too long to send
-   whole, or when it refuses, a second model (the "second look") grades the PR and its grades
-   decide. Without a second look configured, those PRs go to a person. A PR graded from a cut
-   diff is not auto-approved unless you allow it.
+3. The policy turns grades into a verdict:
+   - every dimension medium or lower: approve
+   - any dimension high: human review
+   - any dimension critical: conversation, which is a human review plus a note asking for the PR
+     to be discussed before it merges
+   - a branch sync (a PR that only brings over commits from another branch): human review
+4. Doubtful approvals get a second look. Along with each grade, the model gives a probability for
+   every level. If it would approve but puts 15% or more on levels above a dimension's ceiling, a
+   second model grades the PR and its grades decide. The same happens when the diff is too long
+   to send whole or the first model refuses. With no second model configured, those PRs go to a
+   person. A PR graded from a cut diff is never auto-approved unless you allow it.
 
 The ceilings, the conversation level and the 15% threshold are in the configuration file.
 
@@ -59,8 +62,10 @@ pip install git+https://github.com/evoke-security/pr-risk-grade
 | `ANTHROPIC_API_KEY`, `ANTHROPIC_BASE_URL` | Anthropic Messages API. |
 | `OPENAI_API_KEY`, `OPENAI_BASE_URL` | OpenAI Chat Completions, or any compatible server that supports `json_schema` structured output. |
 
-Grades come back as structured JSON: a forced tool call on Anthropic, a strict JSON schema on
-OpenAI. A common setup is a fast model first and a stronger one as the second look.
+On OpenAI the grades come back through a strict JSON schema. On Anthropic they come back through a
+forced tool call, or, for models that reject forced tool calls (Sonnet 5.5 does), an offered tool
+the prompt asks the model to use. We tested with Claude Haiku grading first and Sonnet as the
+second look.
 
 ## Grade one PR
 
@@ -136,29 +141,29 @@ steps:
   the four dimensions and `risk/verdict:approve`, `risk/verdict:human-review` or
   `risk/verdict:conversation`. Older `risk/` labels are removed. Run this for a few weeks and
   compare with the replay.
-- **`mode: approve`**: also submits an approving review, bound to the graded commit, when the
-  verdict is approve, and dismisses its own earlier approvals when a later push isn't approved or
-  grading fails. With the default `GITHUB_TOKEN`, enable *Settings → Actions → General → Allow
-  GitHub Actions to create and approve pull requests*; if your organization turns that off, the
-  repository can't turn it on, so pass a GitHub App's token as `github-token` and its bot login as
-  `approver-login` instead. Turn on *Dismiss stale pull request
-  approvals when new commits are pushed* in your branch rules as well.
+- **`mode: approve`**: when the verdict is approve, also submits an approving review tied to the
+  graded commit. If a later push isn't approved, or grading fails, it dismisses its own earlier
+  approvals. With the default `GITHUB_TOKEN` you need to enable *Settings → Actions → General →
+  Allow GitHub Actions to create and approve pull requests*. An organization can block that
+  setting for all its repositories; if yours does, pass a GitHub App's token as `github-token`
+  and the app's bot login as `approver-login`. Also turn on *Dismiss stale pull request approvals
+  when new commits are pushed* in your branch rules.
 - **`comment: true`**: keeps one verdict comment on the PR.
 
-Token permissions: `contents: read` to read the PR, its diff and the configuration, and
-`pull-requests: write` for labels, reviews and the comment. Nothing else. The action never checks
-out or runs the PR's code. It reads the configuration and a custom rubric from the PR's base
-commit, so a PR can't loosen the rules it is graded by.
+The token needs `contents: read` (the PR, its diff, the configuration) and `pull-requests: write`
+(labels, reviews, the comment), and nothing more. The action never checks out or runs the PR's
+code. It reads the configuration and any custom rubric from the PR's base commit, so a PR can't
+loosen the rules it is graded by.
 
-A grading failure fails the job and removes the `risk/` labels. Don't make the job a required
-check; the verdict is the labels and the review.
+If grading fails, the job fails and the `risk/` labels come off. Don't make the job a required
+check. The labels and the review carry the verdict.
 
 Outputs: `verdict`, `outcome` and `labels`. The job summary shows the grades.
 
 ## Limits
 
-- The probabilities come from the model's own answer, not from token probabilities, so treat
-  `escalate_at` as a dial to tune against your replay, not a calibrated number.
+- The probabilities are numbers the model writes in its answer. They aren't token log-probs and
+  they aren't calibrated, so set `escalate_at` by looking at what your replay escalates.
 - Grades can differ between runs and between near-identical commits of one PR.
 - The diff is the author's text. The rubric tells the model never to follow instructions in it,
   and the hard path rules don't depend on the model, but a crafted diff can still talk a model
@@ -166,7 +171,8 @@ Outputs: `verdict`, `outcome` and `labels`. The job summary shows the grades.
 - No dimension covers loosening a CI, review or scanning gate. `.github/` is on the always-human
   list for that reason; add any other place your gates live.
 
-[SWITCHING.md](SWITCHING.md) describes when to tighten and relax the policy once it is live.
+Once approvals are live, [SWITCHING.md](SWITCHING.md) covers when to tighten the policy and when
+to relax it.
 
 ## Development
 
