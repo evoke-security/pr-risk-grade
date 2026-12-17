@@ -80,4 +80,4 @@ PYTHONPATH=src python -m unittest discover -s tests
 
 ## License
 
-TBD.
+[Apache 2.0](LICENSE).
