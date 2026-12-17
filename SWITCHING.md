@@ -1,14 +1,15 @@
 # Tightening and relaxing the policy
 
-Once approvals are on, treat each week of auto-approved PRs as a lot in acceptance sampling. Then
-move between policies the way MIL-STD-105 moves a supplier between normal, tightened and reduced
-inspection. The thresholds below are the ones we started with. Adjust them to your volume.
+Use this once something acts on the verdict, such as a step of your own that approves PRs graded
+approve. Treat each week of auto-approved PRs as a lot in acceptance sampling, then move between
+policies the way MIL-STD-105 moves a supplier between normal, tightened and reduced inspection.
+The thresholds below are the ones we started with. Adjust them to your volume.
 
 ## States
 
 | State | Policy |
 | --- | --- |
-| Shadow | `mode: shadow`. Grades and labels, no approvals. Where you start, and where you go to pause. |
+| Shadow | Grades and labels, and nothing acts on the verdict. Where you start, and where you go to pause. |
 | Normal | The defaults: every dimension medium or lower approves. |
 | Tightened | Lower the ceiling of the dimension behind the problem (for example `ceilings = { data = "low" }`), or lower `escalate_at` so more PRs get the second look. |
 | Relaxed | Raise one dimension's ceiling, or apply the policy to another repository. One change at a time. |

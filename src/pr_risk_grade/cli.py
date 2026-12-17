@@ -1,4 +1,4 @@
-"""pr-risk-grade: grade pull requests' risk on four dimensions and replay the policy over history."""
+"""pr-risk-grade: grade a change's risk on four dimensions and replay the policy over a repository's history."""
 
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ import sys
 import time
 
 from . import __version__, action, config, providers, replay
+from .diffs import change_from_diff
 from .github import GitHub, GitHubError, parse_ref
 from .grade import Grader, decide_manual, render
 from .providers import ProviderError
@@ -35,13 +36,20 @@ def _local_config(path: str | None) -> config.Config:
 
 
 def cmd_grade(args) -> int:
-    gh = GitHub()
-    repo, number = parse_ref(args.pr, args.repo)
-    repo = repo or gh.current_repo()
+    if (args.pr is None) == (args.diff is None):
+        raise ValueError("give either a pull request or --diff")
     cfg = _local_config(args.config)
     first, second = providers.from_env()
-    pr = gh.pr(repo, number)
-    result = Grader(cfg, repo, first, second).grade(pr, lambda: gh.diff_between(repo, pr["baseRefOid"], pr["headRefOid"]))
+    if args.diff is not None:
+        diff = sys.stdin.read() if args.diff == "-" else pathlib.Path(args.diff).read_text(errors="replace")
+        repo = args.repo or pathlib.Path.cwd().name
+        result = Grader(cfg, repo, first, second).grade(change_from_diff(diff, args.title or ""), lambda: diff)
+    else:
+        gh = GitHub()
+        repo, number = parse_ref(args.pr, args.repo)
+        repo = repo or gh.current_repo()
+        pr = gh.pr(repo, number)
+        result = Grader(cfg, repo, first, second).grade(pr, lambda: gh.diff_between(repo, pr["baseRefOid"], pr["headRefOid"]))
     print(json.dumps(result, indent=2) if args.json else render(result))
     return 0
 
@@ -91,8 +99,7 @@ def cmd_decide(args) -> int:
 
 
 def cmd_action(args) -> int:
-    branches = [b.strip() for b in (args.base_branches or "").split(",") if b.strip()]
-    return action.main(args.mode, args.config or config.DEFAULT_PATH, args.comment, args.approver_login, branches)
+    return action.main(args.config or config.DEFAULT_PATH)
 
 
 def parser() -> argparse.ArgumentParser:
@@ -107,9 +114,11 @@ def parser() -> argparse.ArgumentParser:
         s.set_defaults(func=func)
         return s
 
-    g = add("grade", "Grade one pull request: per-dimension grades, why, and the verdict.", cmd_grade)
-    g.add_argument("pr", help="PR URL, owner/repo#N, or N (with --repo, or the current directory's repository)")
-    g.add_argument("--repo", help="owner/repo, when PR is a number")
+    g = add("grade", "Grade one change: per-dimension grades, why, and the verdict.", cmd_grade)
+    g.add_argument("pr", nargs="?", help="a GitHub PR: URL, owner/repo#N, or N (with --repo, or the current directory's repository)")
+    g.add_argument("--diff", metavar="FILE", help="grade `git diff` output from FILE (- for stdin) instead; works with any host")
+    g.add_argument("--title", help="with --diff: the change's title, if it has one")
+    g.add_argument("--repo", help="owner/repo when PR is a number; with --diff, the name the grader sees (default: this directory's)")
     g.add_argument("--json", action="store_true", help="print the full result as JSON")
 
     r = add("replay", "Grade the PRs merged in the last N days and report what auto-approval would have done.", cmd_replay)
@@ -125,11 +134,7 @@ def parser() -> argparse.ArgumentParser:
     d = add("decide", "Apply the policy to grades on stdin (for a person's or another agent's second look).", cmd_decide)
     d.add_argument("--json", action="store_true", help="print the full result as JSON")
 
-    a = add("github-action", "Run as the GitHub Action (reads GITHUB_EVENT_PATH).", cmd_action)
-    a.add_argument("--mode", choices=action.MODES, default="shadow", help="shadow: labels only (default); approve: also approve")
-    a.add_argument("--comment", action="store_true", help="also keep one verdict comment on the PR")
-    a.add_argument("--approver-login", default="github-actions[bot]", help="the login the token approves as (default github-actions[bot])")
-    a.add_argument("--base-branches", help="comma-separated branches a PR must target to be approved (default: the default branch)")
+    add("github-action", "Run as the GitHub Action (reads GITHUB_EVENT_PATH).", cmd_action)
     return p
 
 

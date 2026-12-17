@@ -1,8 +1,11 @@
 # pr-risk-grade
 
-pr-risk-grade asks a language model to grade each pull request's risk on four dimensions, then
-auto-approves the low-risk ones and sends the rest to a person. A replay command shows you what it
-would have done to your last N days of merged PRs before you turn anything on. It never merges.
+pr-risk-grade asks a language model to grade a code change's risk on four dimensions, then says
+whether it's low-risk enough to approve without a person. A replay command shows you what it would
+have said about your last N days of merged PRs, and how those PRs turned out.
+
+It only grades. What happens with the verdict (labels, an approval, a merge rule) is up to you and
+your code host.
 
 ## Try it on your history
 
@@ -16,15 +19,25 @@ The report gives the share of PRs it would have approved, and whether those PRs 
 reverted, needed a follow-up fix, or drew review comments, compared with same-size PRs people
 reviewed. Answers are cached, so you can change the policy and rerun for free.
 
-Needs Python 3.11+ and the [GitHub CLI](https://cli.github.com), signed in.
-`pr-risk-grade --help` lists the other settings, including a second model for doubtful cases
-(`RISK_GRADE_ESCALATE_MODEL`).
+Replay reads history from GitHub. It needs Python 3.11+ and the [GitHub CLI](https://cli.github.com),
+signed in. `pr-risk-grade --help` lists the other settings, including a second model for doubtful
+cases (`RISK_GRADE_ESCALATE_MODEL`).
 
-## How a PR is decided
+## Grade one change
 
-PRs that touch migrations, CI config, infrastructure, or agent and editor config (`CLAUDE.md`,
-skills, `.vscode/`) go to a person without asking the model. Renaming a file out of one of those
-paths counts as touching it. Everything else is graded low to critical against
+```bash
+pr-risk-grade grade https://github.com/OWNER/REPO/pull/123
+git diff origin/main...HEAD | pr-risk-grade grade --diff - --title "Add invoice export" --json
+```
+
+The second form takes any `git diff`, so it works in GitLab CI, Bitbucket, Gerrit or a pre-push
+hook. `--json` gives the verdict and the grades for your pipeline to act on.
+
+## How a change is decided
+
+Changes that touch migrations, CI config, infrastructure, or agent and editor config
+(`CLAUDE.md`, skills, `.vscode/`) go to a person without asking the model. Renaming a file out of
+one of those paths counts as touching it. Everything else is graded low to critical against
 [the rubric](src/pr_risk_grade/rubric.md):
 
 | Dimension | Critical looks like |
@@ -43,62 +56,26 @@ to `.github/pr-risk-grade.toml` to change them.
 
 ## GitHub Action
 
-Start from [`examples/workflow.yml`](examples/workflow.yml):
+[`examples/workflow.yml`](examples/workflow.yml) labels every PR with its grades and verdict
+(`risk/security:medium`, `risk/verdict:approve`, ...) and writes them to the job summary:
 
 ```yaml
-- uses: evoke-security/pr-risk-grade@v0
+- uses: evoke-security/pr-risk-grade@v0   # pin to a commit SHA
   env:
     RISK_GRADE_MODEL: ${{ vars.RISK_GRADE_MODEL }}
     ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-  with:
-    mode: shadow   # labels only; switch to approve when you trust it
 ```
 
-Shadow mode labels each PR (`risk/security:medium`, `risk/verdict:approve`, ...). The example runs
-on `pull_request_target`, so the job that grades a PR comes from the base branch and the PR can't
-edit it. That's safe because the action never checks out or runs the PR's code. It needs only
-`contents: read` and `pull-requests: write`, and reads its config from the base commit.
+It needs only `contents: read` and `pull-requests: write`, never checks out or runs the PR's code,
+and reads its config from the base commit, so a PR can't loosen its own rules. The example runs on
+`pull_request_target` so a PR can't edit the job that grades it either.
 
-### Approve mode
-
-Approve mode adds an approving review, pinned to the graded commit, when the verdict is approve and
-the PR targets the default branch (or one listed in `base-branches`). It withdraws its approvals
-whenever it doesn't approve the current head, including when a run fails partway.
-
-Before you switch it on:
-
-- Approve with a GitHub App, not `GITHUB_TOKEN`. The repository setting that lets `GITHUB_TOKEN`
-  approve applies to every workflow, including one a PR adds to itself under `pull_request`,
-  which can then approve itself without this action. Keep the app's key in an environment that
-  only the default branch can deploy to, so only this job can mint the token:
-
-  ```yaml
-  jobs:
-    grade:
-      environment: pr-risk-grade   # deployment branches: default branch only
-      steps:
-        - id: app
-          uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
-          with:
-            app-id: ${{ vars.RISK_GRADE_APP_ID }}
-            private-key: ${{ secrets.RISK_GRADE_APP_KEY }}
-        - uses: evoke-security/pr-risk-grade@<commit sha>
-          env: # the model settings from the example
-          with:
-            mode: approve
-            github-token: ${{ steps.app.outputs.token }}
-            approver-login: your-app[bot]
-  ```
-
-- Turn on *Dismiss stale pull request approvals when new commits are pushed* in the branch rules.
-  Without it, a push the action never sees (a commit with `[skip ci]`, say) keeps the previous
-  commit's approval.
-- Pin the action to a commit SHA. It holds a token that can approve PRs.
-
-If `approver-login` doesn't match the app, the action withdraws the approval it just gave and fails,
-because it couldn't find its approvals to withdraw later.
-
-[SWITCHING.md](SWITCHING.md) covers when to tighten or relax the policy once it's live.
+The action never approves. Its `verdict` and `head` outputs are there for a step of your own that
+does. If you add one, give it a token that only that job can use (a GitHub App's, kept in an
+environment limited to your default branch), and approve `head`, the commit that was graded.
+Turning on GitHub's "Allow GitHub Actions to create and approve pull requests" instead lets any
+workflow approve, including one a PR adds to itself. [SWITCHING.md](SWITCHING.md) covers when to
+tighten or relax the policy once something acts on it.
 
 ## Limits
 
@@ -108,8 +85,7 @@ because it couldn't find its approvals to withdraw later.
   keep a person on every merge.
 - Nothing grades changes that loosen CI or review gates, which is why `.github/` always goes to a
   person. Add any other place your gates live.
-- Anyone with triage access can add a `risk/` label, so gate merges on the review, never on a
-  label.
+- Anyone with triage access can add a `risk/` label, so never gate merges on a label.
 - Replay keeps diffs and model answers in `.pr-risk-grade-cache/`. Keep it out of git.
 
 ## Development

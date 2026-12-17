@@ -1,30 +1,14 @@
 name: PR risk grade
-description: Grade a pull request's risk (architecture, security, blast radius, data), label it, and optionally approve it.
+description: Grade a pull request's risk (architecture, security, blast radius, data) and label it.
 inputs:
-  mode:
-    description: "shadow: labels only. approve: also submit an approving review when the verdict is approve, and dismiss it when it no longer is."
-    required: false
-    default: shadow
   config:
     description: Path of the configuration file in the repository, read from the PR's base commit.
     required: false
     default: .github/pr-risk-grade.toml
-  comment:
-    description: "true to keep one verdict comment on the PR."
-    required: false
-    default: "false"
-  approver-login:
-    description: The login that github-token approves and comments as. github-actions[bot] for the default GITHUB_TOKEN.
-    required: false
-    default: github-actions[bot]
   github-token:
-    description: Token for reading the PR and writing labels and reviews.
+    description: Token for reading the PR and writing labels.
     required: false
     default: ${{ github.token }}
-  base-branches:
-    description: Comma-separated branches a PR must target to be approved. Default is the repository's default branch.
-    required: false
-    default: ""
 outputs:
   verdict:
     description: approve, human review, or conversation
@@ -35,6 +19,9 @@ outputs:
   labels:
     description: Comma-separated risk/ labels the PR carries after the run
     value: ${{ steps.grade.outputs.labels }}
+  head:
+    description: The commit that was graded. Anything acting on the verdict should act on this commit only.
+    value: ${{ steps.grade.outputs.head }}
 runs:
   using: composite
   steps:
@@ -43,12 +30,5 @@ runs:
       env:
         GH_TOKEN: ${{ inputs.github-token }}
         PYTHONPATH: ${{ github.action_path }}/src
-        INPUT_MODE: ${{ inputs.mode }}
         INPUT_CONFIG: ${{ inputs.config }}
-        INPUT_COMMENT: ${{ inputs.comment }}
-        INPUT_APPROVER: ${{ inputs.approver-login }}
-        INPUT_BASE_BRANCHES: ${{ inputs.base-branches }}
-      run: |
-        args=(github-action --mode "$INPUT_MODE" --config "$INPUT_CONFIG" --approver-login "$INPUT_APPROVER" --base-branches "$INPUT_BASE_BRANCHES")
-        if [ "$INPUT_COMMENT" = "true" ]; then args+=(--comment); fi
-        python3 -m pr_risk_grade "${args[@]}"
+      run: python3 -m pr_risk_grade github-action --config "$INPUT_CONFIG"

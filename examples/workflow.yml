@@ -1,4 +1,4 @@
-# Copy to .github/workflows/pr-risk-grade.yml. Starts in shadow mode: labels only.
+# Copy to .github/workflows/pr-risk-grade.yml. Labels each PR with its risk grades and verdict.
 name: PR risk grade
 
 # pull_request_target runs this file as it is on the base branch, so a PR can't edit the job that
@@ -31,5 +31,3 @@ jobs:
           # Optional second look for uncertain, refused or oversized PRs:
           # RISK_GRADE_ESCALATE_MODEL: ${{ vars.RISK_GRADE_ESCALATE_MODEL }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-        with:
-          mode: shadow

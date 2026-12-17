@@ -118,7 +118,7 @@ class GitHub:
             raise GitHubError(f"GraphQL: {data['errors'][0].get('message', data['errors'])}")
         return data["data"]
 
-    # Writing (the GitHub Action)
+    # Labels (the GitHub Action)
 
     def labels(self, repo: str, number: int) -> list[str]:
         return [x["name"] for x in self.api(f"repos/{repo}/issues/{number}/labels?per_page=100") or []]
@@ -132,33 +132,3 @@ class GitHub:
         if code and "404" not in err and "Not Found" not in err + out:
             raise GitHubError(f"removing label {name} failed: {(err or out).strip()[:300]}")
 
-    def reviews(self, repo: str, number: int) -> list[dict]:
-        out = self.gh("api", f"repos/{repo}/pulls/{number}/reviews?per_page=100", "--paginate",
-                      "--jq", ".[] | {id, state, login: .user.login, commit_id}")
-        return [json.loads(line) for line in out.splitlines() if line.strip()]
-
-    def approve(self, repo: str, number: int, commit: str, body: str) -> dict:
-        try:
-            return self.api(f"repos/{repo}/pulls/{number}/reviews", "-X", "POST", "--input", "-",
-                            stdin=json.dumps({"commit_id": commit, "event": "APPROVE", "body": body}))
-        except GitHubError as e:
-            if "not permitted to approve" in str(e):
-                raise GitHubError(f"{e} Turn on \"Allow GitHub Actions to create and approve pull requests\" in the "
-                                  "repository's Actions settings (and the organization's, if it restricts this), "
-                                  "or pass a GitHub App token as github-token.") from None
-            raise
-
-    def dismiss(self, repo: str, number: int, review_id: int, message: str) -> None:
-        self.api(f"repos/{repo}/pulls/{number}/reviews/{review_id}/dismissals", "-X", "PUT", "--input", "-",
-                 stdin=json.dumps({"message": message, "event": "DISMISS"}))
-
-    def comments(self, repo: str, number: int) -> list[dict]:
-        out = self.gh("api", f"repos/{repo}/issues/{number}/comments?per_page=100", "--paginate",
-                      "--jq", ".[] | {id, login: .user.login, body}")
-        return [json.loads(line) for line in out.splitlines() if line.strip()]
-
-    def comment(self, repo: str, number: int, body: str, comment_id: int | None = None) -> None:
-        if comment_id:
-            self.api(f"repos/{repo}/issues/comments/{comment_id}", "-X", "PATCH", "--input", "-", stdin=json.dumps({"body": body}))
-        else:
-            self.api(f"repos/{repo}/issues/{number}/comments", "-X", "POST", "--input", "-", stdin=json.dumps({"body": body}))
