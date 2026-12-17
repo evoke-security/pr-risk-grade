@@ -106,23 +106,23 @@ class Provider:
     def grade(self, system: str, user: str) -> dict:
         """The grades as a dict in SCHEMA's shape. Raises TooLong, Refused or ProviderError."""
         url, headers, payload = self.request(system, user)
-        for attempt in range(3):
+        retries = 0
+        while True:
             status, body = self.post(url, headers, payload)
             if status == 200:
                 return self.parse(body)
             if self.adapt(status, body, payload):
+                # Resent at once, without spending a retry; adapt() succeeds once per request shape.
                 url, headers, payload = self.request(system, user)
-                status, body = self.post(url, headers, payload)
-                if status == 200:
-                    return self.parse(body)
+                continue
             if status in (400, 413) and TOO_LONG.search(body or ""):
                 raise TooLong(f"{self.label}: the input is too long")
-            if status in RETRY_STATUSES and attempt < 2:
-                self.sleep(5 * (attempt + 1))
+            if status in RETRY_STATUSES and retries < 2:
+                retries += 1
+                self.sleep(5 * retries)
                 continue
             first = body.splitlines()[0][:200] if body else ""
             raise ProviderError(f"{self.label} returned {status}: {first}")
-        raise AssertionError("unreachable")
 
     def adapt(self, status: int, body: str, sent: dict) -> bool:
         """Change the request after a rejection of `sent` this provider can work around; True to resend it."""

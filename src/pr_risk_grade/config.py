@@ -27,7 +27,9 @@ def builtin_rubric() -> str:
 
 
 def _segment_match(name: str, pattern: str) -> bool:
-    return fnmatch.fnmatchcase(name, pattern)
+    # Case-insensitive on purpose: on macOS and Windows checkouts `claude.md` is CLAUDE.md, and a
+    # rule that misses a path sends a PR to the model instead of a person.
+    return fnmatch.fnmatchcase(name.lower(), pattern.lower())
 
 
 def _anchored_regex(pattern: str) -> re.Pattern[str]:
@@ -48,20 +50,23 @@ def _anchored_regex(pattern: str) -> re.Pattern[str]:
         else:
             out.append(re.escape(pattern[i]))
             i += 1
-    return re.compile("".join(out) + r"\Z")
+    return re.compile("".join(out) + r"\Z", re.I)
 
 
 def path_matches(path: str, pattern: str) -> bool:
-    """Whether `path` (repo-relative, `/`-separated) matches one always_human/uncounted pattern."""
+    """Whether `path` (repo-relative, `/`-separated) matches one always_human/uncounted pattern.
+
+    `dir/` matches the directory anywhere, and also a path that *is* the directory: a symlink or
+    submodule named `.claude` replaces what `.claude/` holds."""
     path = path.lstrip("/")
-    *dirs, base = path.split("/")
+    parts = path.split("/")
     if pattern.endswith("/"):
         want = pattern.strip("/").split("/")
         return any(
-            all(_segment_match(dirs[i + j], w) for j, w in enumerate(want)) for i in range(len(dirs) - len(want) + 1)
+            all(_segment_match(parts[i + j], w) for j, w in enumerate(want)) for i in range(len(parts) - len(want) + 1)
         )
     if "/" not in pattern:
-        return _segment_match(base, pattern)
+        return _segment_match(parts[-1], pattern)
     return bool(_anchored_regex(pattern.lstrip("/")).match(path))
 
 
@@ -94,7 +99,10 @@ class Config:
     def ceiling(self, dim: str) -> str:
         return self.ceilings.get(dim, self.auto_max)
 
-    def always_human_hits(self, paths: list[str]) -> list[tuple[str, list[str]]]:
+    def always_human_hits(self, files: list[dict]) -> list[tuple[str, list[str]]]:
+        """Rules a PR's files trip, checking a renamed file's old path too: moving a workflow out of
+        .github/ disables it as surely as deleting it."""
+        paths = [p for f in files for p in (f["path"], f.get("previous")) if p]
         return [(r.name, h) for r in self.always_human if (h := r.hits(paths))]
 
     def counted(self, path: str) -> bool:
@@ -137,15 +145,15 @@ def _level(value: str, key: str) -> str:
     return value
 
 
-def _rules(items: list, where: str) -> list[PathRule]:
-    rules = []
+def _rules(items: list, where: str) -> dict[str, list[str]]:
+    rules = {}
     for item in items:
         if not isinstance(item, dict) or set(item) != {"name", "patterns"}:
             raise ConfigError(f"{where}: each [[always_human]] needs exactly name and patterns")
         pats = item["patterns"]
         if not isinstance(item["name"], str) or not isinstance(pats, list) or not all(isinstance(p, str) and p for p in pats):
             raise ConfigError(f"{where}: always_human {item.get('name')!r} needs a name and non-empty pattern strings")
-        rules.append(PathRule(item["name"], pats))
+        rules[item["name"]] = pats
     return rules
 
 
@@ -158,6 +166,7 @@ def load(text: str | None = None, path: str = DEFAULT_PATH, rubric_loader=None) 
     """Defaults merged with `text` (the user's TOML). `path` is where that file lives in the repo,
     and `rubric_loader(path)` reads a custom rubric named by it. Both always go to a person."""
     data = tomllib.loads(default_text())
+    rules = _rules(data["always_human"], "defaults")
     if text is not None:
         try:
             user = tomllib.loads(text)
@@ -165,7 +174,11 @@ def load(text: str | None = None, path: str = DEFAULT_PATH, rubric_loader=None) 
             raise ConfigError(f"{path}: {e}") from None
         _check(user, path)
         for section, value in user.items():
-            if isinstance(value, dict):
+            if section == "always_human":
+                # Added to the defaults, so adding a rule can't silently drop .github/. A rule
+                # with a default's name replaces it; empty patterns turn it off.
+                rules |= _rules(value, path)
+            elif isinstance(value, dict):
                 data.setdefault(section, {}).update(value)
             else:
                 data[section] = value
@@ -189,7 +202,7 @@ def load(text: str | None = None, path: str = DEFAULT_PATH, rubric_loader=None) 
         escalate_max_diff_chars=data["escalate"]["max_diff_chars"],
         follow_up_days=data["replay"]["follow_up_days"],
         machine_reviewers=list(data["replay"]["machine_reviewers"]),
-        always_human=_rules(data["always_human"], path),
+        always_human=[PathRule(name, pats) for name, pats in rules.items() if pats],
         uncounted=list(data["sizing"]["uncounted"]),
     )
     protected = [repo_path(path)]

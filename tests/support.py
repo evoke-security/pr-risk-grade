@@ -24,11 +24,12 @@ def pr_from_diff(number: int, title: str, diff: str, head: str = "a" * 40) -> di
         lines = section.splitlines()
         adds = sum(1 for x in lines if x.startswith("+") and not x.startswith("+++"))
         dels = sum(1 for x in lines if x.startswith("-") and not x.startswith("---"))
-        files.append({"path": path, "additions": adds, "deletions": dels})
+        files.append({"path": path, "previous": None, "additions": adds, "deletions": dels})
     return {"number": number, "title": title, "url": f"https://github.com/example/shop/pull/{number}",
             "state": "OPEN", "isDraft": False, "author": {"login": "dev1"},
             "additions": sum(f["additions"] for f in files), "deletions": sum(f["deletions"] for f in files),
-            "changedFiles": len(files), "files": files, "headRefOid": head, "baseRefOid": "b" * 40}
+            "changedFiles": len(files), "files": files, "headRefOid": head, "baseRefOid": "b" * 40,
+            "baseRefName": "main"}
 
 
 def model_grades(levels=None, p=None, sync=False) -> dict:

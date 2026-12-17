@@ -9,7 +9,7 @@ import re
 import subprocess
 import urllib.parse
 
-PR_FIELDS = "number,title,url,state,isDraft,author,additions,deletions,changedFiles,files,headRefOid,baseRefOid"
+PR_FIELDS = "number,title,url,state,isDraft,author,additions,deletions,changedFiles,headRefOid,baseRefOid,baseRefName"
 
 
 class GitHubError(Exception):
@@ -18,7 +18,8 @@ class GitHubError(Exception):
 
 def run_gh(args: list[str], stdin: str | None = None) -> tuple[int, str, str]:
     try:
-        r = subprocess.run(["gh", *args], input=stdin, capture_output=True, text=True,
+        # Diffs aren't always UTF-8; a Latin-1 file shouldn't fail the run.
+        r = subprocess.run(["gh", *args], input=stdin, capture_output=True, encoding="utf-8", errors="replace",
                            env={**os.environ, "GH_PAGER": "cat", "GH_PROMPT_DISABLED": "1"})
     except FileNotFoundError:
         raise GitHubError("the gh CLI is not installed (https://cli.github.com)") from None
@@ -68,18 +69,26 @@ class GitHub:
 
     def pr(self, repo: str, number: int) -> dict:
         pr = json.loads(self.gh("pr", "view", str(number), "--repo", repo, "--json", PR_FIELDS))
-        if pr["changedFiles"] > len(pr["files"]):
-            pr["files"] = self.files(repo, number)
+        pr["files"] = self.files(repo, number)
         return pr
 
     def files(self, repo: str, number: int) -> list[dict]:
+        """The changed files, from REST: GraphQL has no previous path for renames. GitHub lists at
+        most 3,000; compare the length with changedFiles."""
         out = self.gh("api", f"repos/{repo}/pulls/{number}/files?per_page=100", "--paginate",
-                      "--jq", ".[] | {path: .filename, additions, deletions}")
+                      "--jq", ".[] | {path: .filename, previous: .previous_filename, additions, deletions}")
         return [json.loads(line) for line in out.splitlines() if line.strip()]
 
     def diff(self, repo: str, number: int) -> str | None:
-        """The PR's diff, or None when GitHub won't return it (usually because it is too large)."""
+        """The PR's diff as of now, or None when GitHub won't return it (usually because it is too large)."""
         code, out, _ = self.run(["pr", "diff", str(number), "--repo", repo], None)
+        return out if code == 0 else None
+
+    def diff_between(self, repo: str, base: str, head: str) -> str | None:
+        """The diff from the merge base of `base` and `head` to `head`: the PR's diff, pinned to
+        those commits. None when GitHub won't return it."""
+        code, out, _ = self.run(["api", f"repos/{repo}/compare/{base}...{head}",
+                                 "-H", "Accept: application/vnd.github.diff"], None)
         return out if code == 0 else None
 
     def head(self, repo: str, number: int) -> str:
@@ -128,10 +137,10 @@ class GitHub:
                       "--jq", ".[] | {id, state, login: .user.login, commit_id}")
         return [json.loads(line) for line in out.splitlines() if line.strip()]
 
-    def approve(self, repo: str, number: int, commit: str, body: str) -> None:
+    def approve(self, repo: str, number: int, commit: str, body: str) -> dict:
         try:
-            self.api(f"repos/{repo}/pulls/{number}/reviews", "-X", "POST", "--input", "-",
-                     stdin=json.dumps({"commit_id": commit, "event": "APPROVE", "body": body}))
+            return self.api(f"repos/{repo}/pulls/{number}/reviews", "-X", "POST", "--input", "-",
+                            stdin=json.dumps({"commit_id": commit, "event": "APPROVE", "body": body}))
         except GitHubError as e:
             if "not permitted to approve" in str(e):
                 raise GitHubError(f"{e} Turn on \"Allow GitHub Actions to create and approve pull requests\" in the "

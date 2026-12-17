@@ -16,19 +16,24 @@ ENV = {"ANTHROPIC_API_KEY": "k", "RISK_GRADE_MODEL": "m1"}
 
 
 def event(draft=False, author="dev1"):
-    return {"repository": {"full_name": REPO},
+    return {"repository": {"full_name": REPO, "default_branch": "main"},
             "pull_request": {"number": 7, "state": "open", "draft": draft, "user": {"login": author},
                              "head": {"sha": HEAD}, "base": {"sha": BASE}}}
 
 
 class FakeGitHub:
-    def __init__(self, diff=EXPORT, files_at_base=None, labels=(), reviews=(), comments=(), head_after=HEAD):
-        self.pr_data = pr_from_diff(7, "Add invoice export endpoint", diff, head=HEAD)
+    def __init__(self, diff=EXPORT, files_at_base=None, labels=(), reviews=(), comments=(), head_after=HEAD,
+                 base_branch="main", approves_as="github-actions[bot]", fail_on=()):
+        self.pr_data = dict(pr_from_diff(7, "Add invoice export endpoint", diff, head=HEAD), baseRefName=base_branch)
         self.diff_text, self.files_at_base = diff, files_at_base or {}
         self.current = list(labels)
         self.review_list, self.comment_list = list(reviews), list(comments)
-        self.head_after = head_after
-        self.writes, self.reads = [], []
+        self.head_after, self.approves_as, self.fail_on = head_after, approves_as, fail_on
+        self.writes, self.reads, self.diffs = [], [], []
+
+    def _maybe_fail(self, op):
+        if op in self.fail_on:
+            raise GitHubError(f"{op} failed")
 
     def file_at(self, repo, path, ref):
         self.reads.append((path, ref))
@@ -37,7 +42,8 @@ class FakeGitHub:
     def pr(self, repo, number):
         return self.pr_data
 
-    def diff(self, repo, number):
+    def diff_between(self, repo, base, head):
+        self.diffs.append(head)
         return self.diff_text
 
     def head(self, repo, number):
@@ -47,6 +53,7 @@ class FakeGitHub:
         return list(self.current)
 
     def add_labels(self, repo, number, names):
+        self._maybe_fail("add_labels")
         self.writes.append(("add", tuple(names)))
         self.current += names
 
@@ -59,6 +66,7 @@ class FakeGitHub:
 
     def approve(self, repo, number, commit, body):
         self.writes.append(("approve", commit))
+        return {"id": 99, "user": {"login": self.approves_as}}
 
     def dismiss(self, repo, number, review_id, message):
         self.writes.append(("dismiss", review_id))
@@ -67,15 +75,16 @@ class FakeGitHub:
         return self.comment_list
 
     def comment(self, repo, number, body, comment_id=None):
+        self._maybe_fail("comment")
         self.writes.append(("comment", comment_id))
 
 
 class ActionTest(unittest.TestCase):
-    def run_action(self, gh, grades=None, mode="shadow", comment=False, env=ENV, ev=None):
+    def run_action(self, gh, grades=None, mode="shadow", comment=False, env=ENV, ev=None, base_branches=None):
         first = FakeProvider(lambda u: grades or model_grades())
         with mock.patch.object(action.providers, "from_env", lambda e: _from_env(e, first)):
             code, result = action.run(ev or event(), mode, ".github/pr-risk-grade.toml", comment, "github-actions[bot]",
-                                      gh, env=env, log=lambda m: None)
+                                      gh, env=env, log=lambda m: None, base_branches=base_branches)
         return code, result
 
     def test_shadow_mode_only_labels_and_replaces_stale_risk_labels(self):
@@ -86,13 +95,43 @@ class ActionTest(unittest.TestCase):
                                                      "risk/blast_radius:low", "risk/data:low", "risk/verdict:approve"]))
         self.assertFalse([w for w in gh.writes if w[0] in ("approve", "dismiss", "comment")])
 
-    def test_approve_mode_approves_the_graded_head_once(self):
+    def test_approve_mode_approves_the_graded_head_once_and_grades_that_heads_diff(self):
         gh = FakeGitHub()
         self.run_action(gh, mode="approve")
         self.assertIn(("approve", HEAD), gh.writes)
+        self.assertEqual(gh.diffs, [HEAD])
         gh = FakeGitHub(reviews=[{"id": 1, "state": "APPROVED", "login": "github-actions[bot]", "commit_id": HEAD}])
         self.run_action(gh, mode="approve")
         self.assertNotIn(("approve", HEAD), gh.writes)
+
+    def test_approving_a_new_head_withdraws_approvals_of_older_ones(self):
+        gh = FakeGitHub(reviews=[{"id": 1, "state": "APPROVED", "login": "github-actions[bot]", "commit_id": "old"}])
+        self.run_action(gh, mode="approve")
+        self.assertEqual([w for w in gh.writes if w[0] in ("approve", "dismiss")], [("approve", HEAD), ("dismiss", 1)])
+
+    def test_a_pr_into_a_branch_outside_base_branches_is_labeled_but_not_approved(self):
+        gh = FakeGitHub(base_branch="stage", reviews=[{"id": 1, "state": "APPROVED", "login": "github-actions[bot]", "commit_id": HEAD}])
+        code, result = self.run_action(gh, mode="approve")
+        self.assertEqual((code, result["verdict"]), (0, "approve"))
+        self.assertIn("risk/verdict:approve", gh.current)
+        self.assertEqual([w for w in gh.writes if w[0] in ("approve", "dismiss")], [("dismiss", 1)])
+        gh = FakeGitHub(base_branch="stage")
+        self.run_action(gh, mode="approve", base_branches=["main", "stage"])
+        self.assertIn(("approve", HEAD), gh.writes)
+
+    def test_an_approval_by_a_login_other_than_approver_login_is_withdrawn_and_fails_the_run(self):
+        gh = FakeGitHub(approves_as="risk-grader[bot]")
+        with self.assertRaises(GitHubError) as ctx:
+            self.run_action(gh, mode="approve")
+        self.assertIn("Set approver-login: risk-grader[bot]", str(ctx.exception))
+        self.assertEqual([w for w in gh.writes if w[0] in ("approve", "dismiss")], [("approve", HEAD), ("dismiss", 99)])
+
+    def test_a_failure_after_grading_still_withdraws_its_approvals(self):
+        reviews = [{"id": 1, "state": "APPROVED", "login": "github-actions[bot]", "commit_id": HEAD}]
+        gh = FakeGitHub(reviews=reviews, fail_on=("comment",))
+        with self.assertRaises(GitHubError):
+            self.run_action(gh, mode="approve", comment=True)
+        self.assertIn(("dismiss", 1), gh.writes)
 
     def test_approve_mode_withdraws_its_own_approval_when_the_verdict_changes(self):
         reviews = [{"id": 1, "state": "APPROVED", "login": "github-actions[bot]", "commit_id": "old"},

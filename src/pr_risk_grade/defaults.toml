@@ -1,7 +1,7 @@
 # pr-risk-grade configuration.
 #
 # Copy this file to .github/pr-risk-grade.toml (or pass --config) and edit it. A key you leave out
-# keeps the value shown here; a list you set (always_human, uncounted) replaces the default list.
+# keeps the value shown here. [[always_human]] rules add to the ones below; see that section.
 # The GitHub Action reads this file from the pull request's base commit, never from the pull
 # request itself, and a change to it always goes to a person.
 
@@ -39,20 +39,31 @@ follow_up_days = 14
 # besides GitHub Apps (bots) and the PR's author.
 machine_reviewers = []
 
-# Paths that always go to a person, whatever the grades. A PR touching any of them is not graded.
+# Paths that always go to a person, whatever the grades. A PR touching any of them, including a
+# rename from one, is not graded. Matching ignores case.
 # Pattern forms:
-#   "name/"      a directory with this name anywhere in the path ("alembic/versions/" also works)
+#   "name/"      a directory with this name anywhere in the path, or a file, symlink or submodule
+#                with that name ("alembic/versions/" also works)
 #   "glob"       no slash: matched against the file name anywhere (Dockerfile*, *.tf)
 #   "dir/glob"   contains a slash: matched from the repository root; ** spans directories
-# The config file itself and a custom rubric are always added to these.
+# Rules in your file are added to these. A rule with the same name as one below replaces it, and
+# `patterns = []` turns it off. The config file itself and a custom rubric are always protected.
 
 [[always_human]]
 name = "database migration"
-patterns = ["migrations/", "alembic/versions/", "db/migrate/"]
+patterns = ["migrations/", "alembic/versions/", "db/migrate/", "db/migration/"]
 
 [[always_human]]
 name = "CI and repository settings"
-patterns = [".github/"]
+patterns = [
+  ".github/",
+  "CODEOWNERS",
+  ".gitmodules",
+  ".gitlab-ci.yml",
+  ".circleci/",
+  ".buildkite/",
+  "Jenkinsfile",
+]
 
 [[always_human]]
 name = "infrastructure or deploy file"
@@ -60,11 +71,15 @@ patterns = [
   "deploy/",
   "infrastructure/",
   "Dockerfile*",
+  "*.dockerfile",
+  "Containerfile*",
   "docker-compose*.yml",
   "docker-compose*.yaml",
   "compose.yml",
   "compose.yaml",
   "*.tf",
+  "*.tf.json",
+  "*.tofu",
   "*.tfvars",
   "*.hcl",
   "ecspresso.yml",
@@ -78,15 +93,22 @@ name = "agent or tooling instruction file"
 patterns = [
   "AGENTS.md",
   "CLAUDE.md",
+  "CLAUDE.local.md",
   "GEMINI.md",
   "REVIEW.md",
   "SKILL.md",
+  ".mcp.json",
   ".cursorrules",
+  ".clinerules/",
+  ".windsurfrules",
   ".agents/",
   ".claude/",
   ".codex/",
   ".cursor/",
   ".greptile/",
+  # Editor and dev-container config can run commands when a teammate opens the repository.
+  ".vscode/",
+  ".devcontainer/",
 ]
 
 [sizing]

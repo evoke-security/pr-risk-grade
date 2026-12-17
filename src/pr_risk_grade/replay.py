@@ -36,7 +36,6 @@ _PR_FIELDS = """
   commits(first: 100) { nodes { commit { messageHeadline parents { totalCount } } } }
 """
 _FULL_FIELDS = _PR_FIELDS + """
-  files(first: 100) { totalCount nodes { path additions deletions } }
   reviews(first: 50) { nodes { author { login __typename } state submittedAt } }
   reviewThreads(first: 50) { nodes { comments(first: 1) { nodes { author { login __typename } } } } }
 """
@@ -83,16 +82,13 @@ def normalize(node: dict, repo: str, machines: set[str]) -> dict:
     refs = {int(m[1]) for m in re.finditer(r"(?<![\w/.-])#(\d+)\b", text)} | {int(m[1]) for m in link.finditer(text)}
     refs.discard(node["number"])
     rev = REVERTS.search(body)
-    files = node.get("files") or {}
     return {
         "number": node["number"], "title": node.get("title") or "", "url": node.get("url"), "author": author,
         "state": node.get("state"), "draft": bool(node.get("isDraft")),
         "created_at": ts(node.get("createdAt")), "merged_at": ts(node.get("mergedAt")),
         "additions": node.get("additions") or 0, "deletions": node.get("deletions") or 0,
         "changedFiles": node.get("changedFiles") or 0, "headRefOid": node.get("headRefOid"),
-        "files": [{"path": f["path"], "additions": f.get("additions") or 0, "deletions": f.get("deletions") or 0}
-                  for f in files.get("nodes") or []],
-        "files_total": files.get("totalCount", 0),
+        "files": [],
         "reviewed": bool(reviews),
         "found": any(r.get("state") == "CHANGES_REQUESTED" for r in reviews) or any(person(c.get("author")) for c in threads),
         "reverts": int(rev[2]) if rev and rev[1].lower() == repo.lower() else None,
@@ -182,12 +178,9 @@ def grade_all(gh, grader, repo: str, prs: list[dict], jobs: int, cache_dir: str 
 
     def one(pr):
         try:
-            if pr["changedFiles"] > len(pr["files"]):
-                pr["files"] = gh.files(repo, pr["number"])
-            if grader.cfg.always_human_hits([f["path"] for f in pr["files"]]):
-                pr["result"] = grader.grade(pr, None)
-            else:
-                pr["result"] = grader.grade(pr, _diff(gh, repo, pr, cache))
+            # REST, as the action does: GraphQL has no previous path for renamed files.
+            pr["files"] = gh.files(repo, pr["number"])
+            pr["result"] = grader.grade(pr, lambda: _diff(gh, repo, pr, cache))
         except (ProviderError, GitHubError) as e:
             pr["error"] = str(e)
         return pr

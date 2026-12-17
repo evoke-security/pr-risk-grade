@@ -6,7 +6,7 @@ from pr_risk_grade.policy import LEVELS
 
 
 def rule_for(cfg, path):
-    hits = cfg.always_human_hits([path])
+    hits = cfg.always_human_hits([{"path": path}])
     return hits[0][0] if hits else None
 
 
@@ -30,6 +30,13 @@ class PathRuleTest(unittest.TestCase):
             "tools/skills/release/SKILL.md": "agent or tooling instruction file",
             ".claude/settings.json": "agent or tooling instruction file",
             ".github/pr-risk-grade.toml": "CI and repository settings",
+            # Case doesn't matter: macOS and Windows checkouts treat these as the same file.
+            "docs/claude.md": "agent or tooling instruction file",
+            "src/Data/Migrations/20260101_Init.cs": "database migration",
+            # A symlink or submodule at the directory's own path replaces what it holds.
+            ".claude": "agent or tooling instruction file",
+            "CODEOWNERS": "CI and repository settings",
+            "envs/prod/main.tf.json": "infrastructure or deploy file",
         }
         for path, rule in cases.items():
             with self.subTest(path=path):
@@ -37,7 +44,7 @@ class PathRuleTest(unittest.TestCase):
 
     def test_lookalike_paths_are_graded(self):
         for path in ["app/deploy_utils.py", "docs/migrations.md", "app/infrastructure_status.py",
-                     "web/src/Dockerfile-viewer.vue.bak/x.ts", "README.md", "docs/claude.md"]:
+                     "web/src/Dockerfile-viewer.vue.bak/x.ts", "README.md", "docs/claude-notes.md"]:
             with self.subTest(path=path):
                 self.assertIsNone(rule_for(self.cfg, path))
 
@@ -55,11 +62,19 @@ class PathRuleTest(unittest.TestCase):
         self.assertEqual(rule_for(cfg, "config/rubric.md"), config.SELF_RULE)
         self.assertIsNone(rule_for(cfg, "other/pr-risk-grade.toml"))
 
-    def test_a_user_list_replaces_the_defaults_and_unset_keys_keep_theirs(self):
+    def test_user_rules_add_to_the_defaults_and_unset_keys_keep_theirs(self):
         cfg = config.load('[[always_human]]\nname = "payments"\npatterns = ["app/payments/**"]\n[policy]\nauto_max = "low"\n')
         self.assertEqual(rule_for(cfg, "app/payments/refund.py"), "payments")
-        self.assertIsNone(rule_for(cfg, "CLAUDE.md"))
+        self.assertEqual(rule_for(cfg, "CLAUDE.md"), "agent or tooling instruction file")
         self.assertEqual((cfg.auto_max, cfg.conversation_at, cfg.escalate_at), ("low", "critical", 0.15))
+
+    def test_a_rule_named_like_a_default_replaces_it_and_empty_patterns_turn_it_off(self):
+        cfg = config.load('[[always_human]]\nname = "infrastructure or deploy file"\npatterns = ["ops/"]\n'
+                          '[[always_human]]\nname = "database migration"\npatterns = []\n')
+        self.assertEqual(rule_for(cfg, "ops/run.sh"), "infrastructure or deploy file")
+        self.assertIsNone(rule_for(cfg, "deploy/prod/task.json"))
+        self.assertIsNone(rule_for(cfg, "db/migrate/1_init.rb"))
+        self.assertEqual(rule_for(cfg, ".github/workflows/ci.yml"), "CI and repository settings")
 
     def test_sizing_skips_lockfiles_and_generated_code(self):
         cfg = self.cfg

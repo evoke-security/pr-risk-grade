@@ -41,8 +41,7 @@ def cmd_grade(args) -> int:
     cfg = _local_config(args.config)
     first, second = providers.from_env()
     pr = gh.pr(repo, number)
-    hits = cfg.always_human_hits([f["path"] for f in pr["files"]])
-    result = Grader(cfg, repo, first, second).grade(pr, None if hits else gh.diff(repo, number))
+    result = Grader(cfg, repo, first, second).grade(pr, lambda: gh.diff_between(repo, pr["baseRefOid"], pr["headRefOid"]))
     print(json.dumps(result, indent=2) if args.json else render(result))
     return 0
 
@@ -92,7 +91,8 @@ def cmd_decide(args) -> int:
 
 
 def cmd_action(args) -> int:
-    return action.main(args.mode, args.config or config.DEFAULT_PATH, args.comment, args.approver_login)
+    branches = [b.strip() for b in (args.base_branches or "").split(",") if b.strip()]
+    return action.main(args.mode, args.config or config.DEFAULT_PATH, args.comment, args.approver_login, branches)
 
 
 def parser() -> argparse.ArgumentParser:
@@ -129,6 +129,7 @@ def parser() -> argparse.ArgumentParser:
     a.add_argument("--mode", choices=action.MODES, default="shadow", help="shadow: labels only (default); approve: also approve")
     a.add_argument("--comment", action="store_true", help="also keep one verdict comment on the PR")
     a.add_argument("--approver-login", default="github-actions[bot]", help="the login the token approves as (default github-actions[bot])")
+    a.add_argument("--base-branches", help="comma-separated branches a PR must target to be approved (default: the default branch)")
     return p
 
 

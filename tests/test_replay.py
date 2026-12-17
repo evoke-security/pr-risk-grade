@@ -35,7 +35,13 @@ class FakeGitHub:
         return f"diff --git a/app/x.py b/app/x.py\n+change for #{number}\n"
 
     def files(self, repo, number):
-        raise AssertionError("every fixture PR lists all its files")
+        return files_of(number)
+
+
+def files_of(number):
+    node = next(n for n in NODES if n["number"] == number)
+    return [{"path": f["path"], "previous": None, "additions": f["additions"], "deletions": f["deletions"]}
+            for f in node["files"]["nodes"]]
 
 
 def answer(user):
@@ -77,7 +83,7 @@ class NormalizeTest(unittest.TestCase):
         self.assertEqual(machine["found"], False)
 
     def test_size_skips_lockfiles(self):
-        self.assertEqual(replay.size(self.node(101), config.load()), 120)
+        self.assertEqual(replay.size(dict(self.node(101), files=files_of(101)), config.load()), 120)
 
 
 class FollowUpTest(unittest.TestCase):

@@ -21,6 +21,10 @@ inputs:
     description: Token for reading the PR and writing labels and reviews.
     required: false
     default: ${{ github.token }}
+  base-branches:
+    description: Comma-separated branches a PR must target to be approved. Default is the repository's default branch.
+    required: false
+    default: ""
 outputs:
   verdict:
     description: approve, human review, or conversation
@@ -43,7 +47,8 @@ runs:
         INPUT_CONFIG: ${{ inputs.config }}
         INPUT_COMMENT: ${{ inputs.comment }}
         INPUT_APPROVER: ${{ inputs.approver-login }}
+        INPUT_BASE_BRANCHES: ${{ inputs.base-branches }}
       run: |
-        args=(github-action --mode "$INPUT_MODE" --config "$INPUT_CONFIG" --approver-login "$INPUT_APPROVER")
+        args=(github-action --mode "$INPUT_MODE" --config "$INPUT_CONFIG" --approver-login "$INPUT_APPROVER" --base-branches "$INPUT_BASE_BRANCHES")
         if [ "$INPUT_COMMENT" = "true" ]; then args+=(--comment); fi
         python3 -m pr_risk_grade "${args[@]}"

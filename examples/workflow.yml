@@ -1,12 +1,12 @@
 # Copy to .github/workflows/pr-risk-grade.yml. Starts in shadow mode: labels only.
 name: PR risk grade
 
+# pull_request_target runs this file as it is on the base branch, so a PR can't edit the job that
+# grades it. That's safe here because the action never checks out or runs the PR's code.
 on:
-  pull_request:
+  pull_request_target:
     types: [opened, reopened, ready_for_review, synchronize]
 
-# Shadow mode needs only these. Approve mode needs the same, plus the repository setting
-# "Allow GitHub Actions to create and approve pull requests" when using GITHUB_TOKEN.
 permissions:
   contents: read
   pull-requests: write
@@ -18,11 +18,12 @@ concurrency:
 
 jobs:
   grade:
-    # Fork PRs get no secrets and a read-only token under pull_request, so they are skipped.
+    # Skip drafts, and fork PRs: an outside contributor shouldn't spend your model budget.
     if: github.event.pull_request.draft == false && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
+      # Pin to a commit SHA, not a tag, and let Dependabot or Renovate move it.
       - uses: evoke-security/pr-risk-grade@v0
         env:
           RISK_GRADE_PROVIDER: anthropic
